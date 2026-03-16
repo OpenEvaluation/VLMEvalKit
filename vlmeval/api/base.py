@@ -319,6 +319,8 @@ class BaseAPI:
                         if len(img_kwargs):
                             content_list[-1]['image_url'].update(img_kwargs)
             types, content_list = types[1:], content_list[1:]
+            if len(content_list) == 1 and types[0] == 'text':
+                content_list = content_list[0]['text']
             oai_messages.append(dict(role=role, content=content_list))
         return oai_messages
 
