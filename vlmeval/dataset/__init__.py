@@ -67,8 +67,7 @@ from .GUI import (
 )
 from .refcoco import RefCOCODataset
 from .GenBench import (
-    OmniContext, WISE, GenEvalPP, ImagineBench, RISEBench, UnifyBench, GenExam,
-    ImgGenEval, ImageEditEval, UToolEval, VTBench,
+    OmniContext, WISE, GenEvalPP, ImagineBench, RISEBench, GenExam, VTBench
 )
 from .mmifeval import MMIFEval
 from .chartmimic import ChartMimic
@@ -345,8 +344,7 @@ CUSTOM_DATASET = [
 ]
 
 GEN_DATASET = [
-    OmniContext, WISE, GenEvalPP, ImagineBench, RISEBench, UnifyBench, GenExam,
-    ImgGenEval, ImageEditEval, UToolEval, VTBench
+    OmniContext, WISE, GenEvalPP, ImagineBench, RISEBench, GenExam, VTBench
 ]
 
 DATASET_COLLECTION = [ConcatDataset, ConcatVideoDataset]
