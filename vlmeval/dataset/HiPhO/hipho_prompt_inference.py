@@ -12,7 +12,7 @@ Useful information (formulas, constants, units, if applicable):
 
 Instructions:
 1. Use LaTeX to format all variables, equations, and calculations.
-2. Enclose your full reasoning process within <think> </think> tags.
+2. Enclose your full reasoning process within <reasoning> </reasoning> tags.
 3. Provide the final answer within <answer> </answer> tags, using the format
    of [\\boxed{{answer}}]. Do not include units inside the box.
 4. For multiple sub-questions, list the answers in order using the format:
@@ -21,9 +21,9 @@ Instructions:
    boxed answer instead of the calculation result (e.g., [\\boxed{{A}}]).
 
 Example of Output:
-<think>
+<reasoning>
 Step 1: Analyze the problem... Step 2: Apply the relevant equations...
-</think>
+</reasoning>
 <answer>
 [\\boxed{{A}}, \\boxed{{3.2}}]
 </answer>
@@ -43,15 +43,15 @@ SYSTEM_PROMPTS_ZH = """你正在参加高中物理竞赛。
 
 作答要求：
 1. 所有物理量、公式和计算过程须使用 LaTeX 格式书写。
-2. 将完整的推理过程用 <think> 和 </think> 标签括起来。
+2. 将完整的推理过程用 <reasoning> 和 </reasoning> 标签括起来。
 3. 将最终答案置于 <answer> 和 </answer> 标签中，答案格式为 [\\boxed{{答案}}]，方框内不包含单位。
 4. 对于包含多个小问的题目，按顺序列出所有答案，格式为：[\\boxed{{答案1}}, \\boxed{{答案2}}, ...]。
 5. 对于选择题，请在答案的方框中给出最终选择的选项，而不是计算结果（例如：[\\boxed{{A}}]）。
 
 输出示例:
-<think>
+<reasoning>
 第一步: 分析问题... 第二步: 运用相关公式...
-</think>
+</reasoning>
 <answer>
 [\\boxed{{A}}, \\boxed{3.2}]
 </answer>
