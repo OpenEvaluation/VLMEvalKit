@@ -5,82 +5,88 @@ from .utils import build_judge, DEBUG_MESSAGE
 
 class VTCBench(ImageBaseDataset):
     TYPE = 'VQA'
-    _DATASET_PATH = "https://huggingface.co/datasets/MLLM-CL/VTCBench"
+    DATASET_ID = "MLLM-CL/VTCBench"
     # Dataset URL mapping - points to different splits of HuggingFace dataset
     DATASET_URL = {
-        "VTCBench": "",
+        "VTCBench": "https://tosv.byted.org/obj/vlmeval-data/data/VTC_All.tsv",
+        "VTC_Retrieval": "https://tosv.byted.org/obj/vlmeval-data/data/VTC_Retrieval.tsv",
+        "VTC_Reasoning": "https://tosv.byted.org/obj/vlmeval-data/data/VTC_Reasoning.tsv",
+        "VTC_Memory": "https://tosv.byted.org/obj/vlmeval-data/data/VTC_Memory.tsv"
     }
+    DATASET_MD5 = {
+        "VTCBench": "4d9651e5fd2244520accafb8ed778f75",
+        "VTC_Retrieval": "9d8295ad171b28f5388b64f3fdd4ccc8",
+        "VTC_Reasoning": "a17bd3b0081229497ac767e010c2e151",
+        "VTC_Memory": "4ada3441d38cf63be2fb35630d581093",
+    }
+    names = list(DATASET_URL.keys())
+    for name in names:
+        DATASET_URL[name + '_text'] = DATASET_URL[name]
+        DATASET_MD5[name + '_text'] = DATASET_MD5[name]
+
     DEFAULT_JUDGE = 'gpt-4o-mini'
 
-    @classmethod
-    def supported_datasets(cls):
-        return ['VTCBench']
+    # def load_data(self, dataset: str):
+    #     """Load dataset from HuggingFace"""
 
-    def load_data(self, dataset: str):
-        """Load dataset from HuggingFace"""
+    #     from datasets import load_dataset
 
-        from datasets import load_dataset
+    #     COLUMNS_ORGINIAL = ["problem", "answers", "images", "_context"]
+    #     all_dataframes = []
+    #     current_index = 0
 
-        COLUMNS_ORGINIAL = ["problem", "answers", "images"]
-        all_dataframes = []
-        current_index = 0
+    #     for task in ["Retrieval", "Reasoning", "Memory"]:
 
-        for task in ["Retrieval", "Reasoning", "Memory"]:
+    #         def _gen_fields(example: dict, idx: int) -> dict:
+    #             # example schema:
+    #             # problem: str
+    #             # answers: list[str]
+    #             # images: list[dict[str, bytes]] # bytes obj <=> jpeg image
+    #             b64_imgs: list[str] = [
+    #                 encode_image_to_base64(img, fmt='JPEG') for img in example["images"]
+    #             ]
+    #             return {
+    #                 "index": int(idx) + current_index,
+    #                 "question": example["problem"],
+    #                 "answer": example["answers"],
+    #                 "image": b64_imgs,
+    #                 "category": task,
+    #                 "context": example["_context"]
+    #             }
 
-            def _gen_fields(example: dict, idx: int) -> dict:
-                # example schema:
-                # problem: str
-                # answers: list[str]
-                # images: list[dict[str, bytes]] # bytes obj <=> jpeg image
-                def encode_image_bytes_to_base64(image_bytes) -> str:
-                    """Encode image bytes to base64 string."""
-                    return base64.b64encode(image_bytes).decode()
+    #         hf_dataset = load_dataset(
+    #             self.DATASET_ID, split=task, columns=COLUMNS_ORGINIAL,
+    #         )
+    #         # apply transformation to VLMEval format
+    #         hf_dataset = hf_dataset.map(
+    #             _gen_fields,
+    #             remove_columns=COLUMNS_ORGINIAL,
+    #             with_indices=True,
+    #             num_proc=32,
+    #         )
+    #         data = hf_dataset.to_pandas()
+    #         all_dataframes.append(data)
+    #         current_index += len(data)
 
-                b64_imgs: list[str] = [
-                    encode_image_bytes_to_base64(img["bytes"]) for img in example["images"]
-                ]
-                return {
-                    "index": int(idx) + current_index,
-                    "question": example["problem"],
-                    "answer": json.dumps(example["answers"], ensure_ascii=False),
-                    "image": json.dumps(b64_imgs),
-                    "category": task,
-                }
+    #     # Concatenate all dataframes
+    #     merged_data = pd.concat(all_dataframes, ignore_index=False)
+    #     merged_data['image'] = [list(im) for im in merged_data['image']]
 
-            hf_dataset = load_dataset(
-                self._DATASET_PATH, split=task, columns=COLUMNS_ORGINIAL,
-            )
-            # apply transformation to VLMEval format
-            hf_dataset = hf_dataset.map(
-                _gen_fields,
-                remove_columns=COLUMNS_ORGINIAL,
-                with_indices=True,
-                num_proc=16,
-            )
-            data = hf_dataset.to_pandas()
-            all_dataframes.append(data)
-            current_index += len(data)
+    #     # now data has schema:
+    #     # index <class 'int'> 0
+    #     # question <class 'str'>
+    #     # What are all the special magic numbers for 019cc30e-2da8-4162-b145-df514e17
+    #     # and demonic-heaven mentioned in the provided text?
+    #     # answer <class 'str'> ["9199619", "1202641"]
+    #     # image <class 'list'>
+    #     # [/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQN..., ...]
+    #     # category <class 'str'> Retrieval
 
-        # Concatenate all dataframes
-        merged_data = pd.concat(all_dataframes, ignore_index=False)
-
-        # now data has schema:
-        # index <class 'int'> 0
-        # question <class 'str'>
-        # What are all the special magic numbers for 019cc30e-2da8-4162-b145-df514e17
-        # and demonic-heaven mentioned in the provided text?
-        # answer <class 'str'> ["9199619", "1202641"]
-        # image <class 'list'>
-        # [/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQN..., ...]
-        # category <class 'str'> Retrieval
-
-        return merged_data
+    #     return merged_data
 
     def build_prompt(self, line):
         if isinstance(line, int):
             line = self.data.iloc[line]
-
-        base64_list = line['image']
 
         question = line['question']
         category = line['category']
@@ -103,18 +109,19 @@ Answer with exact words from the context whenever possible. Question: """ + ques
             raise ValueError(f"Unknown category: {category}")
 
         msgs = []
-        if isinstance(base64_list, list):
-            msgs.extend([dict(type='image', value='data:image/jpeg;base64,' + p) for p in base64_list])
+        if "text" in self.dataset_name:
+            msgs = [dict(type='text', value=f"Context:\n{line['context']}")]
         else:
-            msgs = [dict(type='image', value='data:image/jpeg;base64,' + base64_list)]
+            if 'image' in line:
+                msgs.extend([dict(type='image', value='data:image/jpeg;base64,' + p) for p in toliststr(line['image'])])
+            elif 'image_path' in line:
+                msgs.extend([dict(type='image', value=p) for p in toliststr(line['image_path'])])
         msgs.append(dict(type='text', value=prompt))
         return msgs
 
     @classmethod
     def evaluate(self, eval_file, **judge_kwargs):
         try:
-            judge_model = build_judge(max_tokens=1024, **judge_kwargs)
-            assert judge_model.working(), ('VTCBench evaluation requires a working OPENAI API\n')
             return self.get_scores_gpt(eval_file, **judge_kwargs)
         except:
             print('No GPT model specified, using heuristic evaluation.')
@@ -123,10 +130,11 @@ Answer with exact words from the context whenever possible. Question: """ + ques
     @classmethod
     def get_scores_gpt(self, eval_file, **judge_kwargs):
         from .utils.vtcbench import gpt_eval_vtcbemch
-        model = build_judge(max_tokens=128, **judge_kwargs)
-        score_file = get_intermediate_file_path(eval_file, f'_{model}_score')
-        tmp_file_score = get_intermediate_file_path(eval_file, f'_{model}_score', 'pkl')
-        nproc = judge_kwargs.pop('nproc', 4)
+        model_name = judge_kwargs.get('model', self.DEFAULT_JUDGE)
+        model = build_judge(max_tokens=4096, **judge_kwargs)
+        score_file = get_intermediate_file_path(eval_file, f'_{model_name}_score')
+        tmp_file_score = get_intermediate_file_path(eval_file, f'_{model_name}_score', 'pkl')
+        nproc = judge_kwargs.pop('nproc', 16)
 
         if not osp.exists(score_file):
             data = load(eval_file)

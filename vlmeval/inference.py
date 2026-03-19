@@ -76,8 +76,8 @@ def infer_data_api(model, work_dir, model_name, dataset, out_file=None, api_npro
     res = {k: v for k, v in res.items() if not is_response_err(v)}
     indices = list(data['index'])
     missing = [i for i in indices if i not in res]
+    dump(res, out_file)
     if len(missing) == 0:
-        dump(res, out_file)
         return
 
     # subset that needs inference

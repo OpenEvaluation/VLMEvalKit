@@ -156,6 +156,13 @@ class DoubaoVLWrapper(BaseAPI):
                                 content_item['image_url'], target_size=self.img_size, compress=self.compress)
         return oai_messages
 
+    @staticmethod
+    def parse_ark_err_code(msg):
+        splitor = " - {"
+        splits = msg.split(splitor)
+        err_code = int(splits[0].lower().split('error code:')[1].strip())
+        return err_code
+
     def generate_inner(self, inputs, **kwargs) -> str:
 
         input_msgs = self.prepare_inputs(inputs)
@@ -180,11 +187,18 @@ class DoubaoVLWrapper(BaseAPI):
                 response = self.client.batch.chat.completions.create(**payload)
             else:
                 response = self.client.chat.completions.create(**payload)
-            answer = response.choices[0].message.content.strip()
+            msg = response.choices[0].message
+            if getattr(msg, 'reasoning_content', None) is not None:
+                answer = f'<think>{msg.reasoning_content.strip()}</think>{msg.content.strip()}'
+            else:
+                answer = msg.content.strip()
             ret_code = 0
         except Exception as err:
             self.logger.error(f'{type(err)}: {err}')
             self.logger.error(response.text if hasattr(response, 'text') else response)
+            # Will be handled by BaseAPI
+            answer = str(err)
+            ret_code = self.parse_ark_err_code(answer)
 
         return ret_code, answer, response
 

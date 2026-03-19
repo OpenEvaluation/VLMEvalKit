@@ -386,7 +386,7 @@ class BaseAPI:
                     f'remaining retry times: {retry}')
             elif answer is not None and any([x in answer for x in self.retryable_error_patterns]):
                 self.logger.info(
-                    f'Encountered retryable error pat {answer}, the next retry will not count, '
+                    f'Encountered retryable error pattern {answer}, the next retry will not count, '
                     f'remaining retry times: {retry}')
             else:
                 retry -= 1

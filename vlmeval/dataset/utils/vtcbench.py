@@ -110,10 +110,7 @@ def gpt_eval_vtcbemch(model, line):
     retry = 5
     ret = {}
 
-    if istype(line['answer'], list):
-        answers = eval(line['answer'])
-    else:
-        answers = [line['answer']]
+    answers = toliststr(line['answer'])
     response = line['prediction']
     category = line['category']
 
