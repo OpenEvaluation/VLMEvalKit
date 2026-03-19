@@ -5,6 +5,7 @@ from .imagine_bench import ImagineBench
 from .risebench import RISEBench
 from .genexam import GenExam
 from .vtbench import VTBench
+from .igenbench import IGenBench
 
 __all__ = [
     "OmniContext",
@@ -13,5 +14,6 @@ __all__ = [
     "ImagineBench",
     "RISEBench",
     "GenExam",
-    "VTBench"
+    "VTBench",
+    "IGenBench",
 ]

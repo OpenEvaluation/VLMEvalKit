@@ -46,7 +46,7 @@ class Seedream4ImageWrapper(BaseAPI):
         self.sequential_image_generation = sequential_image_generation
 
         env_key = os.environ.get('ARK_API_KEY', '')
-        key = 'YOUR_API_KEY'
+        key = None
         if key is None:
             key = env_key
         assert isinstance(key, str) and len(key), 'Missing Ark API key: set env `ARK_API_KEY` or pass `key=`.'

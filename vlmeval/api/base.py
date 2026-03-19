@@ -232,11 +232,11 @@ class BaseAPI:
             return False
         if isinstance(response, str) and self.fail_msg in response:
             return False
+        if isinstance(response, Image.Image):
+            return True
         for s in self.retryable_error_patterns:
             if s in response:
                 return False
-        if isinstance(response, Image.Image):
-            return True
         # default to True, more cases to be included
         return True
 
