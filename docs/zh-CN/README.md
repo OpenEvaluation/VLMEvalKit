@@ -11,6 +11,7 @@
 5. `docs/zh-CN/Tools.md`：`vlmutil` 命令行工具（模型检查、评测、文件辅助）
 6. `docs/zh-CN/Environment.md`：环境与依赖建议
 7. `docs/zh-CN/Troubleshooting.md`：常见问题与排障
+8. `docs/zh-CN/VLLM.md`：使用 vLLM 起 OpenAI 兼容服务并通过 API 评测
 
 ## 1. 这是什么
 
@@ -115,6 +116,10 @@ outputs/{model_name}/...   # 软链接到最近一次运行产物
 ### 4.5 我想用配置系统批量跑组合
 
 - `docs/zh-CN/ConfigSystem.md`
+
+### 4.6 我想用 vLLM 起服务再评测
+
+- `docs/zh-CN/VLLM.md`
 
 ## 5. 常见约定（速查）
 

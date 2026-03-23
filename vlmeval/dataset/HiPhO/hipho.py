@@ -22,13 +22,22 @@ from ...smp import *
 FAIL_MSG = 'Failed to obtain answer via API.'
 
 
-def evaluate_hipho_single_problem(judge_model, row, index, judge_kwargs, dataset_instance):
+def evaluate_hipho_single_problem(judge_model, row, dataset_instance):
     """Evaluate single HiPhO problem for parallel processing"""
+    fail_record = {
+        'success': False,
+        'fine_grained_score': 0,
+        'coarse_grained_score': 0,
+        'final_score': 0,
+        'item_total_points': 0,
+        'result': None
+    }
 
     try:
-        result = dataset_instance._evaluate_single_problem(judge_model, row, index, judge_kwargs)
+        result = dataset_instance._evaluate_single_problem(judge_model, row)
         if result is None:
-            return FAIL_MSG
+            fail_record['result'] = f"{FAIL_MSG}, failed to obtain prediction via _evaluate_single_problem"
+            return fail_record
 
         return {
             'success': True,
@@ -38,8 +47,9 @@ def evaluate_hipho_single_problem(judge_model, row, index, judge_kwargs, dataset
             'item_total_points': result['item_total_points'],
             'result': result
         }
-    except Exception:
-        return FAIL_MSG
+    except Exception as err:
+        fail_record['result'] = f"{FAIL_MSG}, {type(err).__name__}: {str(err)}"
+        return fail_record
 
 
 class HiPhODataset(ImageBaseDataset):
@@ -98,8 +108,9 @@ class HiPhODataset(ImageBaseDataset):
         # All other datasets default to English
     }
 
-    DEFAULT_JUDGE = 'gpt-4o'
-    RATING_FORMAT = "{model_name}_{dataset_name}_ALL_{judge_name}_score.json"
+    DEFAULT_JUDGE = 'gemini-2.5-flash'
+    JUDGE_FORMAT = "{model_name}_{dataset_name}_{judge_name}.tsv"
+    RATING_FORMAT = "{model_name}_{dataset_name}_{judge_name}_score.json"
 
     def __init__(self, dataset='HiPhO', skip_noimg=False, language=None):
         """Initialize dataset"""
@@ -111,8 +122,6 @@ class HiPhODataset(ImageBaseDataset):
         else:
             self.language = language
 
-        self.is_all_mode = (dataset == 'HiPhO')
-
     @classmethod
     def supported_datasets(cls):
         return list(cls.DATASET_URL.keys())
@@ -121,7 +130,7 @@ class HiPhODataset(ImageBaseDataset):
         """Load dataset from HuggingFace"""
         from datasets import load_dataset
         data = super().load_data('HiPhO')
-        if dataset != 'HiPhO':
+        if dataset != 'HiPhO' and 'BoN' not in dataset:
             subset = dataset.split('HiPhO_')[1]
             data = data[data['SUB_DATASET'] == subset]
             data.pop('SUB_DATASET')
@@ -184,143 +193,105 @@ class HiPhODataset(ImageBaseDataset):
         assert 'answer' in data and 'prediction' in data
 
         # Check if this is HiPhO_ALL mode
-        assert self.is_all_mode and 'SUB_DATASET' in data.columns
+        assert 'SUB_DATASET' in data.columns, data.columns
         judge_name = judge_kwargs.get('model')
         judge_kwargs.setdefault('timeout', 600)
         judge_kwargs.setdefault('retry', 3)
         judge_kwargs.setdefault('max_tokens', 4096)
         judge_model = build_judge(**judge_kwargs)
 
-        all_score_file = get_intermediate_file_path(eval_file, f'_ALL_{judge_name}_score', 'json')
-        all_detail_file = get_intermediate_file_path(eval_file, f'_ALL_{judge_name}_detail', 'json')
-        nproc = judge_kwargs.pop('nproc', 16)
+        judge_file = self.get_judge_file_path(eval_file)
+        rating_file = self.get_rating_file_path(eval_file)
+        tmp_judge_file = get_intermediate_file_path(eval_file, f'_{judge_name}', 'pkl')
+        nproc = judge_kwargs.pop('nproc', 32)
 
-        if not osp.exists(all_score_file):
-            all_detailed_results = []
-            subset_results = {}
+        if not osp.exists(judge_file):
+            if osp.exists(tmp_judge_file):
+                res = load(tmp_judge_file)
+                res = {k: v for k, v in res.items() if isinstance(v, dict) and v['success']}
+                dump(res, tmp_judge_file)
+            else:
+                res = {}
 
-            for subset in self.ALL_SUBSETS:
-                if subset not in data['SUB_DATASET'].values:
+            lines = [data.iloc[i] for i in range(len(data)) if data.iloc[i]['index'] not in res]
+            tups = [(judge_model, line, self) for line in lines]
+            indices = [line['index'] for line in lines]
+            _ = track_progress_rich(
+                evaluate_hipho_single_problem,
+                tups,
+                nproc=nproc,
+                keys=indices,
+                save=tmp_judge_file)
+            results = load(tmp_judge_file)
+            keys = [
+                'success', 'fine_grained_score', 'coarse_grained_score', 'final_score', 'item_total_points', 'result'
+            ]
+            for k in keys:
+                data[k] = [results[idx][k] for idx in data['index']]
+            dump(data, judge_file)
+
+        data = load(judge_file)
+        acc = self.metrics_summary(data)
+        dump(acc, rating_file)
+        return acc
+
+    def metrics_summary(self, data):
+        sub_datasets = list(set(data['SUB_DATASET']))
+        res = {}
+        for dname in sub_datasets:
+            sub = data[data['SUB_DATASET'] == dname]
+
+            # Aggregate results for this subset
+            fine_grained_total_score = 0.0
+            coarse_grained_total_score = 0.0
+            final_total_score = 0.0
+            max_possible_score = 0.0
+            failed_count = 0
+            for _, row in sub.iterrows():
+                if not row['success']:
+                    failed_count += 1
                     continue
 
-                # Create subset-specific tmp file
-                subset_tmp_file = get_intermediate_file_path(eval_file, f'_{subset}_{judge_name}', 'pkl')
-                subset_score_file = get_intermediate_file_path(eval_file, f'_{subset}_{judge_name}_score', 'json')
-                if osp.exists(subset_score_file):
-                    subset_results[subset] = load(subset_score_file)
-                    continue
+                fine_score = row['fine_grained_score']
+                coarse_score = row['coarse_grained_score']
+                final_score = row['final_score']
+                item_points = row['item_total_points']
 
-                subset_data = data[data['SUB_DATASET'] == subset].copy()
-                subset_data = subset_data.reset_index(drop=True)
+                fine_grained_total_score = round(fine_grained_total_score + fine_score, 2)
+                coarse_grained_total_score = round(coarse_grained_total_score + coarse_score, 2)
+                final_total_score = round(final_total_score + final_score, 2)
+                max_possible_score += item_points
 
-                # Prepare evaluation tasks for this subset
-                lt = len(subset_data)
-                lines = [subset_data.iloc[i] for i in range(lt)]
-                tups = [(judge_model, line, i, judge_kwargs, self) for i, line in enumerate(lines)]
-                indices = [i for i in range(lt)]
+            # Note: failed_count tracking for debugging purposes
+            max_possible_score = round(max_possible_score, 2)
+            subset_result = self._build_final_results(
+                fine_grained_total_score, coarse_grained_total_score,
+                final_total_score, max_possible_score)
+            subset_result['subset_name'] = dname
+            subset_result['problem_count'] = len(sub)
+            medal_score = self.MEDAL_SCORES[dname]
+            medal = "None"
+            if subset_result['total_score'] >= medal_score[2]:
+                medal = "Gold"
+            elif subset_result['total_score'] >= medal_score[1]:
+                medal = "Silver"
+            elif subset_result['total_score'] >= medal_score[0]:
+                medal = "Bronze"
+            subset_result['medal'] = medal
+            res[dname] = subset_result
 
-                # Load existing results for this subset if any
-                ans = {}
-                if osp.exists(subset_tmp_file):
-                    ans = load(subset_tmp_file)
-                    # Filter out failed results to allow retry
-                    ans = {
-                        k: v for k, v in ans.items()
-                        if (v != FAIL_MSG and isinstance(v, dict) and v.get('success', False))
-                    }
-
-                # Filter out completed tasks
-                tups = [x for x, i in zip(tups, indices) if i not in ans]
-                indices = [i for i in indices if i not in ans]
-
-                if len(indices):
-                    _ = track_progress_rich(
-                        evaluate_hipho_single_problem,
-                        tups,
-                        nproc=nproc,
-                        chunksize=nproc,
-                        keys=indices,
-                        save=subset_tmp_file,
-                    )
-
-                # Load final results for this subset
-                ans = load(subset_tmp_file)
-
-                # Aggregate results for this subset
-                fine_grained_total_score = 0.0
-                coarse_grained_total_score = 0.0
-                final_total_score = 0.0
-                max_possible_score = 0.0
-                detailed_results = []
-                failed_count = 0
-
-                for i in range(len(subset_data)):
-                    if i not in ans:
-                        failed_count += 1
-                        continue
-
-                    if ans[i] == FAIL_MSG or not isinstance(ans[i], dict) or not ans[i].get('success', False):
-                        failed_count += 1
-                        continue
-
-                    row = subset_data.iloc[i]
-                    result_data = ans[i]
-
-                    fine_score = result_data['fine_grained_score']
-                    coarse_score = result_data['coarse_grained_score']
-                    final_score = result_data['final_score']
-                    item_points = result_data['item_total_points']
-
-                    fine_grained_total_score = round(fine_grained_total_score + fine_score, 2)
-                    coarse_grained_total_score = round(coarse_grained_total_score + coarse_score, 2)
-                    final_total_score = round(final_total_score + final_score, 2)
-                    max_possible_score += item_points
-
-                    detailed_item = self._build_result_item(row, i, result_data['result'])
-                    detailed_item['subset'] = subset
-                    detailed_results.append(detailed_item)
-                    all_detailed_results.append(detailed_item)
-
-                # Note: failed_count tracking for debugging purposes
-
-                max_possible_score = round(max_possible_score, 2)
-                subset_result = self._build_final_results(
-                    fine_grained_total_score, coarse_grained_total_score,
-                    final_total_score, max_possible_score)
-                subset_result['subset_name'] = subset
-                subset_result['problem_count'] = len(subset_data)
-                medal_score = self.MEDAL_SCORES[subset]
-                medal = "None"
-                if subset_result['total_score'] >= medal_score[2]:
-                    medal = "Gold"
-                elif subset_result['total_score'] >= medal_score[1]:
-                    medal = "Silver"
-                elif subset_result['total_score'] >= medal_score[0]:
-                    medal = "Bronze"
-                subset_result['medal'] = medal
-                dump(subset_result, subset_score_file)
-                subset_results[subset] = subset_result
-
-            # Final results
-            final_results = {
-                'evaluation_type': 'HiPhO_ALL',
-                'total_subsets': len(subset_results),
-            }
-            medal_count = bincount([x['medal'] for x in subset_results.values()])
-            mean_score_rate = np.mean([x['score_rate'] for x in subset_results.values()])
-            final_results['medal'] = medal_count
-            final_results['mean_score_rate'] = mean_score_rate
-            final_results['subset_results'] = subset_results
-
-            # Save final results
-            dump(final_results, all_score_file)
-            dump(all_detailed_results, all_detail_file)
-        else:
-            final_results = load(all_score_file)
-
+        # Final results
+        medal_count = bincount([x['medal'] for x in res.values()])
+        mean_score_rate = np.mean([x['score_rate'] for x in res.values()])
+        final_results = {
+            'medal': medal_count,
+            'mean_score_rate': mean_score_rate,
+            'subsets': len(res),
+            'subset_results': res,
+        }
         return final_results
 
-    def _evaluate_single_problem(self, judge_model, row, index, judge_kwargs):
+    def _evaluate_single_problem(self, judge_model, row):
         """Evaluate single problem"""
         # Extract fields
         prediction = str(row['prediction']).strip()
@@ -329,6 +300,7 @@ class HiPhODataset(ImageBaseDataset):
         unit = self._safe_parse_json_field(row.get('unit', ''))
         points = self._safe_parse_points_field(row.get('points', 0))
         marking = self._safe_parse_json_field(row.get('marking', ''))
+        index = row['index']
 
         item_total_points = sum(points) if points else 0.0
 
@@ -810,3 +782,70 @@ class HiPhODataset(ImageBaseDataset):
         if verbose:
             res['rating'] = rating
         return res
+
+
+class HiPhO_BoN(HiPhODataset):
+    """HiPhO dataset"""
+
+    DATASET_URL = {
+        'HiPhO_BoN_3': 'https://opencompass.openxlab.space/utils/VLMEval/HiPhO.tsv',  # All subsets combined
+    }
+
+    DATASET_MD5 = {
+        'HiPhO_BoN_3': 'ace57e50942d631ec13a87be5c65b644'
+    }
+
+    def inference(self, model, sample):
+        n_trail = int(self.dataset_name.split('_')[-1])
+        prompt = self.build_prompt(sample)
+        results = []
+        for _ in range(n_trail):
+            results.append(model.generate(prompt, dataset='HiPhO'))
+        return results
+
+    def evaluate(self, eval_file, **judge_kwargs):
+        dname = osp.dirname(eval_file)
+        model_name, dataset_name = self.extract_model_dataset(eval_file)
+        n_trail = int(self.dataset_name.split('_')[-1])
+        data = load(eval_file)
+        prediction = [toliststr(x) for x in data['prediction']]
+        for item in prediction:
+            assert len(item) == n_trail, item
+
+        judge_file = self.get_judge_file_path(eval_file)
+        rating_file = self.get_rating_file_path(eval_file)
+        if not osp.exists(judge_file):
+            judge_all = []
+            for i in range(n_trail):
+                pred = [item[i] for item in prediction]
+                data['prediction'] = pred
+                new_model_name = f'trail{i}_' + model_name
+                new_eval_file = osp.join(dname, f'{new_model_name}_{dataset_name}.tsv')
+                dump(data, new_eval_file)
+
+                _ = super().evaluate(new_eval_file, **judge_kwargs)
+                judge_name = judge_kwargs.get('model', self.DEFAULT_JUDGE)
+                judge_file = osp.join(dname, self.JUDGE_FORMAT.format(
+                    model_name=new_model_name,
+                    dataset_name=dataset_name,
+                    judge_name=judge_name))
+                judge_all.append(load(judge_file))
+            lines = []
+            for i in range(len(data)):
+                cmp_lines = [trail_data.iloc[i] for trail_data in judge_all]
+                keep = cmp_lines[0]
+                for line in cmp_lines[1:]:
+                    if line['success'] and line['final_score'] > keep['final_score']:
+                        keep = line
+                    elif line['success'] and not keep['success']:
+                        keep = line
+                lines.append(keep)
+            lines = [x.to_frame().T.reset_index() for x in lines]
+            data = pd.concat(lines)
+            data.pop('level_0')
+            dump(data, judge_file)
+
+        data = load(judge_file)
+        acc = self.metrics_summary(data)
+        dump(acc, rating_file)
+        return acc

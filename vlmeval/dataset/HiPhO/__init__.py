@@ -1,5 +1,6 @@
-from .hipho import HiPhODataset
+from .hipho import HiPhODataset, HiPhO_BoN
 
 __all__ = [
-    "HiPhODataset"
+    "HiPhODataset",
+    "HiPhO_BoN"
 ]

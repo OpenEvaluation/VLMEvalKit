@@ -23,6 +23,7 @@ VLMEvalKit 上手路线
    Model.md
    dataset.md
    Tools.md
+   VLLM.md
    Environment.md
    Troubleshooting.md
 

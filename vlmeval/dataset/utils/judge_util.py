@@ -22,7 +22,8 @@ JudgeAbbr_JudgeName = {
     'gpt-5.1': 'gpt-5.1-2025-11-13',
     'gpt-5.2': 'gpt-5.2-2025-12-11',
     'gpt-oss-120b': 'gpt-oss-120b',
-    'qwen-max': 'qwen-max'
+    'qwen-max': 'qwen-max',
+    'gemini-2.5-flash': 'gemini-2.5-flash',
 }
 
 JudgeName_OpenRouterName = {
@@ -40,7 +41,8 @@ JudgeName_OpenRouterName = {
     'Qwen/Qwen2.5-7B-Instruct': 'qwen/qwen-2.5-7b-instruct',
     'Qwen/Qwen2.5-72B-Instruct': 'qwen/qwen-2.5-72b-instruct',
     'deepseek-ai/DeepSeek-V3': 'deepseek/deepseek-chat-v3-0324',
-    'gpt-5-2025-08-07': 'openai/gpt-5'
+    'gpt-5-2025-08-07': 'openai/gpt-5',
+    'gemini-2.5-flash': 'google/gemini-2.5-flash'
 }
 
 

@@ -295,7 +295,7 @@ def infer_data_job(
             prediction = list(data['prediction'])
             print(f'Prediction format: {os.getenv("SPLIT_THINK")},splitting func: {extract_and_remove_think_tags}')
 
-            if dataset.TYPE == 'MT':
+            if dataset.TYPE == 'MT' or 'BoN' in dataset.dataset_name:
                 prediction = [toliststr(x) for x in prediction]
             results = [omni_remove_think_tag(x) for x in prediction]
             for k in ['raw_prediction', 'prediction', 'thinking']:

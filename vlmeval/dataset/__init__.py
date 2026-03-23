@@ -91,7 +91,7 @@ from .macbench import MaCBench
 from .mmesci import MMESCIDataset
 from .uni_svg import UniSVG
 from .vtcbench import VTCBench
-from .HiPhO import HiPhODataset
+from .HiPhO import HiPhODataset, HiPhO_BoN
 from .worldvqa import WorldVQA
 from .grounding_me import GroundingME
 from .puzzlevqa import PuzzleVQA
@@ -249,7 +249,7 @@ IMAGE_STEM = [
     MMMUDataset, OlympiadBench, SeePhys, CMMMU, MMMUProDataset, MSEarthMCQ,
     PhyX, XLRSBench, MaCBench, HiPhODataset, SFE, EMMADataset, Physics_yale,
     HLE, OmniEarthMCQBench, MMSci_Captioning, MMESCIDataset, BMMR, MMReason,
-    MATBench
+    MATBench, HiPhO_BoN,
 ]
 
 IMAGE_OCR = [

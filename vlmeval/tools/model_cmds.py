@@ -1,3 +1,4 @@
+import os
 import click
 
 
@@ -14,3 +15,17 @@ def MLIST(category):
         ret = [x for x in supported_APIs]
     print(' '.join(ret))
     return ret
+
+
+@click.command()
+def FLUSH():
+    flush_sec_token()
+
+
+def flush_sec_token():
+    from vlmeval.smp.byted import get_service_account_jwt, get_user_jwt
+    token = get_service_account_jwt()
+    fname = os.environ.get("SEC_TOKEN_PATH", None)
+    if token is not None and fname is not None:
+        with open(fname, 'w') as f:
+            f.write(token)

@@ -216,14 +216,22 @@ class OpenAIWrapper(BaseAPI):
         ret_code = response.status_code
         ret_code = 0 if (200 <= int(ret_code) < 300) else ret_code
         answer = self.fail_msg
+        reasoning = None
         try:
             resp_struct = json.loads(response.text)
-            answer = resp_struct['choices'][0]['message']['content'].strip()
+            message = resp_struct['choices'][0]['message']
+            if 'reasoning' in message:
+                reasoning = message['reasoning'].strip()
+            elif 'reasoning_content' in message:
+                reasoning = message['reasoning_content'].strip()
+            answer = message['content'].strip()
         except Exception as err:
             if self.verbose:
                 self.logger.error(f'{type(err)}: {err}')
                 self.logger.error(response.text if hasattr(response, 'text') else response)
 
+        if reasoning is not None:
+            answer = f"<think>{reasoning}</think>{answer}"
         return ret_code, answer, response
 
     def get_image_token_len(self, img_path, detail='low'):

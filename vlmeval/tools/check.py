@@ -46,6 +46,7 @@ def CHECK(model_name):
     if model_name in supported_VLM or model_name in supported_ULM:
         if model_name in supported_VLM:
             model = supported_VLM[model_name]()
+            model.verbose = True
             print(f'Model: {model_name}')
             for i, msg in enumerate([msg1, msg2, msg3, msg4]):
                 if i > 1 and not model.INTERLEAVE:
@@ -54,6 +55,7 @@ def CHECK(model_name):
                 print(f'Test {i + 1}: {res}')
         if model_name in supported_ULM:
             model = supported_ULM[model_name]()
+            model.verbose = True
             print(f'Model: {model_name}')
             assert getattr(model, 'SUPPORT_GEN', False), model
 
@@ -89,7 +91,7 @@ def CHECK(model_name):
         # which is a model card id on the merlin seed platform
         # Current ModelCard API are all VLMs for understanding (2025.11.12)
         from vlmeval.api.modelcard_api import ModelCardAPI
-        model = ModelCardAPI(model_name, verbose=False)
+        model = ModelCardAPI(model_name, verbose=True)
         model.temperature = 1.0
         print(f'Model: {model_name}')
         for i, msg in enumerate([msg1, msg2, msg3, msg4]):
