@@ -7,10 +7,7 @@ class TextBaseDataset(ImageBaseDataset):
 
     def __init__(self, dataset='MMBench', **kwargs):
         self.dataset_name = dataset
-
         data = self.load_data(dataset)
-        data['index'] = [str(x) for x in data['index']]
-
         self.data = data
         self.post_build(dataset)
 

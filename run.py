@@ -42,14 +42,12 @@ if LOCAL_WORLD_SIZE > 1 and len(GPU_LIST):
 
 
 # Make WORLD_SIZE invisible when build models
-def build_model_from_config(cfg, model_name, use_vllm=False):
+def build_model_from_config(cfg, model_name):
     import vlmeval.api
     import vlmeval.vlm
     ws_bak = os.environ.pop('WORLD_SIZE', None)
 
     config = cp.deepcopy(cfg[model_name])
-    if use_vllm:
-        config['use_vllm'] = use_vllm
     if 'class' not in config:
         return supported_VLM[model_name](**config)
     cls_name = config.pop('class')
@@ -184,8 +182,6 @@ You can launch the evaluation by setting either --data and --model or --config.
     parser.add_argument('--reuse', action='store_true')
     # Reuse-aux: if set, when reuse is True, will also reuse the auxiliary evaluation files
     parser.add_argument('--reuse-aux', type=int, default=True, help='reuse auxiliary evaluation files')
-    parser.add_argument(
-        '--use-vllm', action='store_true', help='use vllm to generate, the flag is only supported in Llama4 for now')
     parser.add_argument('--use-verifier', action='store_true', help='use verifier to evaluate')
 
     args = parser.parse_args()
@@ -273,7 +269,7 @@ def main():
             os.makedirs(pred_root, exist_ok=True)
 
         if use_config:
-            model = build_model_from_config(cfg['model'], model_name, args.use_vllm)
+            model = build_model_from_config(cfg['model'], model_name)
 
         for _, dataset_name in enumerate(args.data):
             if WORLD_SIZE > 1:
@@ -339,8 +335,7 @@ def main():
                             dataset=dataset,
                             result_file_name=result_file_base,
                             verbose=args.verbose,
-                            api_nproc=args.api_nproc,
-                            use_vllm=args.use_vllm)
+                            api_nproc=args.api_nproc)
                     else:
                         model = infer_data_job(
                             model,
@@ -348,25 +343,23 @@ def main():
                             model_name=model_name,
                             dataset=dataset,
                             verbose=args.verbose,
-                            api_nproc=args.api_nproc,
-                            use_vllm=args.use_vllm)
+                            api_nproc=args.api_nproc)
 
                 if args.mode == 'infer':
                     continue
 
                 # Set the judge kwargs first before evaluation or dumping
+                judge_model = args.judge if args.judge is not None else getattr(dataset, 'DEFAULT_JUDGE', None)
                 judge_kwargs = {
-                    'model': args.judge if args.judge is not None else getattr(dataset, 'DEFAULT_JUDGE', None),
                     'nproc': min(32, args.api_nproc),
                     'verbose': args.verbose,
                     'retry': args.retry if args.retry is not None else 3,
                     **(json.loads(args.judge_args) if args.judge_args else {}),
                 }
-
+                if judge_model is not None:
+                    judge_kwargs['model'] = judge_model
                 if args.use_verifier:
                     judge_kwargs['use_verifier'] = True
-                if args.use_vllm:
-                    judge_kwargs['use_vllm'] = True
 
                 if RANK == 0:
                     logger.info(judge_kwargs)

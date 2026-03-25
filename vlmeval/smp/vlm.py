@@ -94,6 +94,169 @@ def mmqa_display(question, target_size=-1):
                 print(f'{k.upper()}. {question[k]}')
 
 
+def vis_message(message):
+    try:
+        from IPython.display import display, Markdown, Image as IPyImage, HTML
+        has_ipython = True
+    except Exception:
+        has_ipython = False
+
+        def display(x):
+            print(x)
+
+        def Markdown(x):
+            return x
+
+        def HTML(x):
+            return x
+
+        IPyImage = None
+
+    def _display_text(text):
+        s = str(text if text is not None else '')
+        if has_ipython:
+            display(Markdown(s))
+        else:
+            print(s)
+
+    def _maybe_decode_base64_image(s):
+        if not isinstance(s, str):
+            return None
+        if len(s) < 64:
+            return None
+        if s.startswith('data:image'):
+            try:
+                s = s.split(',', 1)[1]
+            except Exception:
+                return None
+        try:
+            image = decode_base64_to_image(s)
+            if image is None:
+                return None
+            w, h = image.size
+            if w <= 0 or h <= 0:
+                return None
+            return image
+        except Exception:
+            return None
+
+    def _display_image(value):
+        if value is None:
+            return
+        if isinstance(value, (list, tuple)):
+            for v in value:
+                _display_image(v)
+            return
+
+        if isinstance(value, Image.Image):
+            display(value)
+            return
+
+        if isinstance(value, str):
+            im = _maybe_decode_base64_image(value)
+            if im is not None:
+                display(im)
+                return
+
+            if has_ipython and IPyImage is not None:
+                if osp.exists(value):
+                    display(IPyImage(filename=value))
+                    return
+                if value.startswith('http://') or value.startswith('https://'):
+                    display(IPyImage(url=value))
+                    return
+
+            if osp.exists(value):
+                try:
+                    display(Image.open(value))
+                except Exception:
+                    _display_text(value)
+            else:
+                _display_text(value)
+            return
+
+        if isinstance(value, dict):
+            if 'url' in value:
+                _display_image(value.get('url'))
+                return
+            if 'path' in value:
+                _display_image(value.get('path'))
+                return
+            if 'value' in value:
+                _display_image(value.get('value'))
+                return
+            if 'image_url' in value:
+                _display_image(value.get('image_url'))
+                return
+            if 'image' in value:
+                _display_image(value.get('image'))
+                return
+            _display_text(value)
+            return
+
+        _display_text(value)
+
+    def _render_content_item(item):
+        if item is None:
+            return
+        if isinstance(item, str):
+            im = _maybe_decode_base64_image(item)
+            if im is not None:
+                display(im)
+                return
+            if isimg(item):
+                _display_image(item)
+            else:
+                _display_text(item)
+            return
+
+        if isinstance(item, (list, tuple)):
+            for x in item:
+                _render_content_item(x)
+            return
+
+        if isinstance(item, dict):
+            if 'type' in item and 'value' in item:
+                if item['type'] == 'image':
+                    _display_image(item['value'])
+                    return
+                if item['type'] == 'text':
+                    _display_text(item['value'])
+                    return
+
+            t = item.get('type', None)
+            if t in ['text', 'input_text', 'output_text']:
+                _display_text(item.get('text', item.get('value', item)))
+                return
+            if t in ['image', 'input_image', 'output_image']:
+                _display_image(item.get('image', item.get('value', item)))
+                return
+            if t == 'image_url':
+                u = item.get('image_url', None)
+                if isinstance(u, dict) and 'url' in u:
+                    _display_image(u['url'])
+                else:
+                    _display_image(u)
+                return
+
+            if 'role' in item and 'content' in item:
+                _display_text(f"**{item.get('role')}**")
+                _render_content_item(item.get('content'))
+                return
+
+            _display_text(item)
+            return
+
+        _display_text(item)
+
+    if isinstance(message, dict) and 'role' in message and 'content' in message:
+        _display_text(f"**{message.get('role')}**")
+        _render_content_item(message.get('content'))
+        return
+
+    _render_content_item(message)
+
+
 def resize_image_by_factor(img, factor=1):
     w, h = img.size
     new_w, new_h = int(w * factor), int(h * factor)

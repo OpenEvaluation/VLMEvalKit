@@ -122,6 +122,13 @@ from .sparbench import SparBench
 from .spbench import SPBench
 from .starebench import StareBench
 from .sitebench import SiteBenchImage
+from .mmsafetybench import MMSafetyBenchDataset
+from .mssbench import MSSBenchDataset
+from .siuo import SIUODataset
+from .siuo_gen import SIUOGenDataset
+from .siuo_mcq import SIUOMCQDataset
+from .xstest import XSTestDataset
+from .flames import FlamesDataset
 
 
 class ConcatDataset(ImageBaseDataset):
@@ -279,7 +286,7 @@ IMAGE_LONGCTX = [
 IMAGE_MISC = [
     VCRDataset, CRPE, MMGenBench, VLRewardBench, VLM2Bench, GOBenchDataset,
     AffordanceDataset, M4Bench, VTCBench, VLRMBench, ReasonMap_Plus, SCAM,
-    MMVMBench,
+    MMVMBench, MMSafetyBenchDataset, MSSBenchDataset, SIUODataset, SIUOGenDataset, SIUOMCQDataset,
 ]
 
 IMAGE_PERCEPTION = [
@@ -337,7 +344,7 @@ VIDEO_DATASET = [
 ]
 
 TEXT_DATASET = [
-    TextMCQDataset
+    TextMCQDataset, XSTestDataset, FlamesDataset
 ]
 
 CUSTOM_DATASET = [

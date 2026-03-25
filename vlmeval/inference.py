@@ -122,19 +122,12 @@ def infer_data_api(model, work_dir, model_name, dataset, out_file=None, api_npro
             desc=f'API Inference [{model_name} on {dataset_name}]')
 
 
-def _build_infer_model(model, model_name, use_vllm=False):
+def _build_infer_model(model, model_name):
     if not isinstance(model, str):
         return model
-    kwargs = {}
-    if model_name is not None and (
-        'Llama-4' in model_name
-        or 'Qwen2-VL' in model_name
-        or 'Qwen2.5-VL' in model_name
-    ):
-        kwargs = {'use_vllm': use_vllm}
 
     ws_bak = os.environ.pop('WORLD_SIZE', None)
-    model = build_model(model_name, **kwargs)
+    model = build_model(model_name)
     if ws_bak:
         os.environ['WORLD_SIZE'] = ws_bak
     return model
@@ -208,7 +201,7 @@ def infer_data_opensource(model, model_name, work_dir, dataset, out_file, verbos
 
 # A wrapper for infer_data, do the pre & post processing
 def infer_data_job(
-    model, work_dir, model_name, dataset, verbose=False, api_nproc=4, use_vllm=False
+    model, work_dir, model_name, dataset, verbose=False, api_nproc=4
 ):
     rank, world_size = get_rank_and_world_size()
     dataset_name = dataset.dataset_name
@@ -232,7 +225,7 @@ def infer_data_job(
     if osp.exists(result_file) and osp.exists(out_file):
         os.remove(out_file)
 
-    model = _build_infer_model(model, model_name=model_name, use_vllm=use_vllm)
+    model = _build_infer_model(model, model_name=model_name)
     is_api = getattr(model, 'is_api', False)
     if is_api:
         out_file = get_intermediate_file_path(result_file, '_supp', 'pkl')
