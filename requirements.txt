@@ -42,7 +42,8 @@ polygon3>=3.0.9.1
 portalocker
 protobuf
 pycocoevalcap
-pydantic==1.10.12
+pydantic==2.12.4
+pydantic-core==2.41.5
 pylatexenc==2.10
 pymupdf
 qwen_vl_utils
