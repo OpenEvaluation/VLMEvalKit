@@ -96,6 +96,8 @@ from .worldvqa import WorldVQA
 from .grounding_me import GroundingME
 from .puzzlevqa import PuzzleVQA
 from .visualpuzzles import VisualPuzzles
+from .mmrarebench import MMRarebenchDiagnosis, MMRarebenchTreatment, MMRarebenchCrossmodal, MMRarebenchExamination
+from .mmoral_opg import MMOral_OPG_OPEN, MMOral_OPG_CLOSED
 
 from .MultiLingual import MMMB, MTL_MMBench, CVQA, MTVQADataset
 from .VideoBench.video_dataset_config import *
@@ -302,6 +304,8 @@ IMAGE_GVQA = [
 IMAGE_MED = [
     GMAIMMBenchDataset, MedXpertQA_MM_test, OmniMedVQA, MedqbenchMCQDataset,
     MedqbenchPairedDescriptionDataset, MedqbenchCaptionDataset, Asclepius, MicroBench,
+    MMRarebenchDiagnosis, MMRarebenchTreatment, MMRarebenchCrossmodal, MMRarebenchExamination,
+    MMOral_OPG_OPEN, MMOral_OPG_CLOSED
 ]
 
 IMAGE_SPATIAL = [

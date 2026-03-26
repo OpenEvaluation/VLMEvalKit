@@ -14,8 +14,8 @@ class VTCBench(ImageBaseDataset):
         "VTC_Memory": "https://tosv.byted.org/obj/vlmeval-data/data/VTC_Memory.tsv"
     }
     DATASET_MD5 = {
-        "VTCBench": "4d9651e5fd2244520accafb8ed778f75",
-        "VTC_Retrieval": "9d8295ad171b28f5388b64f3fdd4ccc8",
+        "VTCBench": "a9a96a1c304c8c8a384ef7c62bf6b4da",
+        "VTC_Retrieval": "896e3c90dfe68b734c9395dc0ae4b0b2",
         "VTC_Reasoning": "a17bd3b0081229497ac767e010c2e151",
         "VTC_Memory": "4ada3441d38cf63be2fb35630d581093",
     }

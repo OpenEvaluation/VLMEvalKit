@@ -220,9 +220,9 @@ class OpenAIWrapper(BaseAPI):
         try:
             resp_struct = json.loads(response.text)
             message = resp_struct['choices'][0]['message']
-            if 'reasoning' in message:
+            if 'reasoning' in message and isinstance(message['reasoning'], str):
                 reasoning = message['reasoning'].strip()
-            elif 'reasoning_content' in message:
+            elif 'reasoning_content' in message and isinstance(message['reasoning_content'], str):
                 reasoning = message['reasoning_content'].strip()
             answer = message['content'].strip()
         except Exception as err:
