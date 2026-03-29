@@ -26,7 +26,7 @@ class BaseAPI:
                  system_prompt=None,
                  verbose=True,
                  fail_msg='Failed to obtain answer via API.',
-                 keep_stats=False,
+                 ret_format: str = 'str',
                  retryable_error_codes: list = [429, -4003],
                  retryable_error_patterns: list = ['Error code: 429', '"error":{"message":'],
                  text_pos: str = 'default',
@@ -41,7 +41,8 @@ class BaseAPI:
             verbose (bool, optional): Defaults to True.
             fail_msg (str, optional): The message to return when failed to obtain answer.
                 Defaults to 'Failed to obtain answer via API.'.
-            keep_stats (bool, optional): Defaults to False.
+            ret_format (str, optional): The format of the return value. Defaults to 'str'.
+                Choices: ['str', 'dict', 'response'].
             retryable_error_codes (list, optional): Defaults to [429, -4003].
             retryable_error_patterns (list, optional): Defaults to ['Error code: 429', '"error":{"message":'].
             text_pos (str, optional): The position of the text in the prompt. Defaults to 'default'.
@@ -60,7 +61,7 @@ class BaseAPI:
         self.logger = get_logger('ChatAPI')
         self.retryable_error_codes = retryable_error_codes
         self.retryable_error_patterns = retryable_error_patterns
-        self.keep_stats = keep_stats
+        self.ret_format = ret_format
         self.text_pos = text_pos
         assert text_pos in ['default', 'end', 'start'], f'Invalid text_pos: {text_pos}'
         self.min_edge = min_edge
@@ -81,9 +82,9 @@ class BaseAPI:
         """
         self.logger.warning('For APIBase, generate_inner is an abstract method. ')
         assert 0, 'generate_inner not defined'
-        ret_code, answer, log = None, None, None
+        ret_code, answer, resp = None, None, None
         # if ret_code is 0, means succeed
-        return ret_code, answer, log
+        return ret_code, answer, resp
 
     def working(self):
         """If the API model is working, return True, else return False.
@@ -324,6 +325,17 @@ class BaseAPI:
             oai_messages.append(dict(role=role, content=content_list))
         return oai_messages
 
+    def response_to_text(self, response):
+        if isinstance(response, str):
+            return response
+        elif isinstance(response, list) or isinstance(response, dict):
+            return json.dumps(response)
+        else:
+            resp_type = type(response).__name__
+            if 'ChatCompletion' in resp_type:
+                return getattr(response, 'text', str(response))
+            return str(response)
+
     def generate(self, message, **kwargs1):
         """The main function to generate the answer. Will call `generate_inner` with the preprocessed input messages.
 
@@ -357,7 +369,7 @@ class BaseAPI:
         while retry > 0:
             ret_code = -1
             try:
-                ret_code, answer, log = self.generate_inner(message, **kwargs)
+                ret_code, answer, response = self.generate_inner(message, **kwargs)
                 if self.is_error_struct(answer):
                     struct = self.is_error_struct(answer)
                     ret_code = struct['code']
@@ -365,13 +377,15 @@ class BaseAPI:
                 if self.is_good_response(answer):
                     if self.verbose:
                         print(answer)
-                    return answer if not self.keep_stats else dict(response=answer, stats=log)
+                    if self.ret_format == 'str':
+                        return answer
+                    elif self.ret_format == 'dict':
+                        return dict(response=answer, stats=response)
+                    elif self.ret_format == 'response':
+                        assert 'ChatCompletion' in type(response).__name__, type(response)
+                        return response
                 elif self.verbose:
-                    if not isinstance(log, str):
-                        try:
-                            log = log.text
-                        except Exception as e:
-                            self.logger.warning(f'Failed to parse {log} as an http response: {str(e)}. ')
+                    log = self.response_to_text(response)
                     self.logger.info(f'RetCode: {ret_code}\nAnswer: {answer}\nLog: {log}')
             except Exception as err:
                 if self.verbose:
@@ -391,9 +405,20 @@ class BaseAPI:
             else:
                 retry -= 1
 
-        if answer in ['', None]:
-            return self.fail_msg if not self.keep_stats else dict(response=self.fail_msg, stats=None)
-        return answer if not self.keep_stats else dict(response=answer, stats=log)
+        if self.ret_format == 'str':
+            return self.fail_msg if answer in ['', None] else answer
+        elif self.ret_format == 'dict':
+            answer = self.fail_msg if answer in ['', None] else answer
+            stats = self.response_to_text(response)
+            if stats in ['', None]:
+                stats = None
+            return dict(response=answer, stats=stats)
+        elif self.ret_format == 'response':
+            resp_type = type(response).__name__
+            if 'ChatCompletion' in resp_type:
+                return response
+            else:
+                raise NotImplementedError
 
     def message_to_promptimg(self, message, dataset=None):
         assert not self.INTERLEAVE

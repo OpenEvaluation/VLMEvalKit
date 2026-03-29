@@ -113,14 +113,16 @@ Implement:
 
 ```python
 def generate_inner(self, inputs: list[dict], **kwargs) -> tuple[int, Any, Any]:
-    # returns (ret_code, answer, log)
+    # returns (ret_code, answer, response)
 ```
 
 Where:
 
 - `ret_code`: 0 means success (framework uses it to decide whether to retry)
 - `answer`: typically a string; generation APIs may return `PIL.Image` or mixed outputs
-- `log`: statistics such as tokens/latency/cost; if `keep_stats=True`, `generate()` returns `{"response": answer, "stats": log}`
+- `response`: `ChatCompletion` object or `meta_info`
+   - if `ret_format='response'`, return the original response object (will assert `response` is a `ChatCompletion` object)
+   - if `ret_format='dict'`, return a dictionary with `answer` and `stats`, where `stats` will be `self.response_to_text(response)`
 
 ### 4.2 kwargs and best practices
 

@@ -113,14 +113,16 @@ API 模型通常继承 `vlmeval.api.base.BaseAPI`，其约定与本地模型不�
 
 ```python
 def generate_inner(self, inputs: list[dict], **kwargs) -> tuple[int, Any, Any]:
-    # 返回 (ret_code, answer, log)
+    # 返回 (ret_code, answer, response)
 ```
 
 其中：
 
 - `ret_code`：0 表示成功（框架会据此决定是否重试）
 - `answer`：通常是字符串；生成类 API 可能返回 `PIL.Image` 或图文混合结果
-- `log`：用于记录 token、时延、费用等统计信息；若用户启用 `keep_stats=True`，`generate()` 会返回 `{"response": answer, "stats": log}`
+- `response`: `ChatCompletion` 对象或 `meta_info`
+   - 如果 `ret_format='response'`，返回原始响应对象（会断言 `response` 是一个 `ChatCompletion` 对象）
+   - 如果 `ret_format='dict'`，返回包含 `answer` 和 `stats` 的字典，其中 `stats` 为 `self.response_to_text(response)`
 
 ### 4.2 kwargs 与最佳实践
 
