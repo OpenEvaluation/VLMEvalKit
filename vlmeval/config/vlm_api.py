@@ -499,22 +499,37 @@ ernie_apis = {
     )
 }
 
+seed20_default = {
+    'temperature': 1,
+    'top_p': 0.95,
+    'retry': 10,
+    'timeout': 3600,
+    'max_tokens': 128000
+}
+
 seed_apis = {
+    "Seed2.0-Pro-LowRes": partial(
+        DoubaoVL, model="doubao-seed-2-0-pro-260215", reasoning_effort='high', detail='low', **seed20_default),
+    "Seed2.0-Lite-LowRes": partial(
+        DoubaoVL, model="doubao-seed-2-0-lite-260215", reasoning_effort='high', detail='low', **seed20_default),
+    "Seed2.0-Mini-LowRes": partial(
+        DoubaoVL, model="doubao-seed-2-0-mini-260215", reasoning_effort='high', detail='low', **seed20_default),    
+    "Seed2.0-Pro-Medium-LowRes": partial(
+        DoubaoVL, model="doubao-seed-2-0-pro-260215", reasoning_effort='medium', detail='low', **seed20_default),
+    "Seed2.0-Lite-Medium-LowRes": partial(
+        DoubaoVL, model="doubao-seed-2-0-lite-260215", reasoning_effort='medium', detail='low', **seed20_default),
+    "Seed2.0-Mini-Medium-LowRes": partial(
+        DoubaoVL, model="doubao-seed-2-0-mini-260215", reasoning_effort='medium', detail='low', **seed20_default),    
     "Seed2.0-Pro": partial(
-        DoubaoVL, model="doubao-seed-2-0-pro-260215", reasoning_effort='high', retry=10, 
-        temperature=1, top_p=0.95, timeout=3600, max_tokens=65536, detail='high'),
+        DoubaoVL, model="doubao-seed-2-0-pro-260215", reasoning_effort='high', detail='high', **seed20_default),
     "Seed2.0-Lite": partial(
-        DoubaoVL, model="doubao-seed-2-0-lite-260215", reasoning_effort='high', retry=10, 
-        temperature=1, top_p=0.95, timeout=3600, max_tokens=65536, detail='high'),
+        DoubaoVL, model="doubao-seed-2-0-lite-260215", reasoning_effort='high', detail='high', **seed20_default),
     "Seed2.0-Mini": partial(
-        DoubaoVL, model="doubao-seed-2-0-mini-260215", reasoning_effort='high', retry=10, 
-        temperature=1, top_p=0.95, timeout=3600, max_tokens=65536, detail='high'),
+        DoubaoVL, model="doubao-seed-2-0-mini-260215", reasoning_effort='high', detail='high', **seed20_default),
     "Seed2.0-Pro-xhigh": partial(
-        DoubaoVL, model="doubao-seed-2-0-pro-260215", reasoning_effort='high', retry=10, 
-        temperature=1, top_p=0.95, timeout=3600, max_tokens=65536, detail='xhigh'),
+        DoubaoVL, model="doubao-seed-2-0-pro-260215", reasoning_effort='high', detail='xhigh', **seed20_default),
     "Seed2.0-Lite-xhigh": partial(
-        DoubaoVL, model="doubao-seed-2-0-lite-260215", reasoning_effort='high', retry=10, 
-        temperature=1, top_p=0.95, timeout=3600, max_tokens=65536, detail='xhigh'),
+        DoubaoVL, model="doubao-seed-2-0-lite-260215", reasoning_effort='high', detail='xhigh', **seed20_default),
 }
 
 import copy as cp
