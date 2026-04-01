@@ -9,8 +9,6 @@ from .api import *
 # from .dataset import *
 # from .vlm import *
 # from .config import *
-from .tools import cli, flush_sec_token
-
-# flush_sec_token()
+from .tools import cli
 
 __version__ = '20260303.0'
