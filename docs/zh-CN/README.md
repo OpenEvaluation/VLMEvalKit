@@ -5,13 +5,14 @@
 如果你是第一次使用，建议按以下顺序阅读：
 
 1. `docs/zh-CN/Quickstart.md`：安装、配置与第一条评测命令
-2. `docs/zh-CN/Workflow.md`：推理/评测整体流程、输出文件与复现方式
-3. `docs/zh-CN/Model.md`：API / 开源模型接口、消息格式与最佳实践
-4. `docs/zh-CN/Dataset.md`：数据集 TSV 规范、图片落盘、评测产物命名
-5. `docs/zh-CN/Tools.md`：`vlmutil` 命令行工具（模型检查、评测、文件辅助）
-6. `docs/zh-CN/Environment.md`：环境与依赖建议
-7. `docs/zh-CN/Troubleshooting.md`：常见问题与排障
-8. `docs/zh-CN/VLLM.md`：使用 vLLM 起 OpenAI 兼容服务并通过 API 评测
+2. `docs/zh-CN/Tutorial.md`：端到端评测教程（以 Seed2.0-Lite + MMMU_DEV_VAL 为例，含 `report()` 结果读取）
+3. `docs/zh-CN/Workflow.md`：推理/评测整体流程、输出文件与复现方式
+4. `docs/zh-CN/Model.md`：API / 开源模型接口、消息格式与最佳实践
+5. `docs/zh-CN/Dataset.md`：数据集 TSV 规范、图片落盘、评测产物命名
+6. `docs/zh-CN/Tools.md`：`vlmutil` 命令行工具（模型检查、评测、文件辅助）
+7. `docs/zh-CN/Environment.md`：环境与依赖建议
+8. `docs/zh-CN/Troubleshooting.md`：常见问题与排障
+9. `docs/zh-CN/VLLM.md`：使用 vLLM 起 OpenAI 兼容服务并通过 API 评测
 
 ## 1. 这是什么
 
@@ -94,6 +95,7 @@ outputs/{model_name}/...   # 软链接到最近一次运行产物
 ### 4.1 我只想跑一个模型
 
 - `docs/zh-CN/Quickstart.md`
+- `docs/zh-CN/Tutorial.md`（端到端示例）
 - `docs/zh-CN/Tools.md`（`vlmutil check/mlist/dlist`）
 - `docs/zh-CN/Environment.md`
 

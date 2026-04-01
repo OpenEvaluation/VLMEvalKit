@@ -114,21 +114,30 @@ python run_gen.py --data DPGBench --model Janus-Pro-7B
 
 ## 6. Output Directory Layout
 
-The default output directory is `./outputs`, and can be overridden by `MMEVAL_ROOT`:
+The output directory priority is: `--work-dir` > `MMEVAL_ROOT` env var > `./outputs`.
 
 ```bash
+# Option A: command-line argument (highest priority)
+python run.py --data MMBench_DEV_EN --model InternVL3-8B --work-dir /path/to/outputs
+
+# Option B: environment variable
 export MMEVAL_ROOT=/path/to/outputs
 ```
 
 Typical output layout for understanding evaluation:
 
 ```
-outputs/
+{work_dir}/
   {model_name}/
-    T{date}_G{git_hash}/
-      {model_name}_{dataset}.tsv
-      {model_name}_{dataset}_{judge}_score.csv
+    T{date}_G{git_hash}/                        # timestamped run directory
+      {model_name}_{dataset}.tsv                 # predictions
+      {model_name}_{dataset}_{judge}_acc.csv     # aggregated metrics (MCQ)
+      {model_name}_{dataset}_{judge}.tsv         # per-sample judge results (MCQ)
+    {model_name}_{dataset}.tsv -> T.../...       # symlink to latest artifacts
+    {model_name}_{dataset}_{judge}_acc.csv -> ...
 ```
+
+The symlinks under `{model_name}/` always point to the latest run's artifacts, providing quick access without navigating timestamped directories.
 
 Generation evaluation is similar but may include extra sample/instance-level record files.
 

@@ -5,12 +5,13 @@ This page is the entry point for the English translation of the documentation or
 If this is your first time using VLMEvalKit, read in this order:
 
 1. [/docs/en/Quickstart.md](/docs/en/Quickstart.md): installation, API key setup, and your first evaluation command
-2. [/docs/en/Workflow.md](/docs/en/Workflow.md): end-to-end inference/evaluation workflow, artifacts, and reproducibility
-3. [/docs/en/Model.md](/docs/en/Model.md): API/open-source model interfaces, message format, best practices
-4. [/docs/en/Dataset.md](/docs/en/Dataset.md): dataset TSV conventions, image materialization, naming rules
-5. [/docs/en/Tools.md](/docs/en/Tools.md): CLI tool `vlmutil` (`ve`) for checks/eval/helpers
-6. [/docs/en/Environment.md](/docs/en/Environment.md): environment and dependency recommendations
-7. [/docs/en/Troubleshooting.md](/docs/en/Troubleshooting.md): common issues and debugging
+2. [/docs/en/Tutorial.md](/docs/en/Tutorial.md): end-to-end evaluation tutorial (Seed2.0-Lite + MMMU_DEV_VAL example, includes `report()` result reading)
+3. [/docs/en/Workflow.md](/docs/en/Workflow.md): end-to-end inference/evaluation workflow, artifacts, and reproducibility
+4. [/docs/en/Model.md](/docs/en/Model.md): API/open-source model interfaces, message format, best practices
+5. [/docs/en/Dataset.md](/docs/en/Dataset.md): dataset TSV conventions, image materialization, naming rules
+6. [/docs/en/Tools.md](/docs/en/Tools.md): CLI tool `vlmutil` (`ve`) for checks/eval/helpers
+7. [/docs/en/Environment.md](/docs/en/Environment.md): environment and dependency recommendations
+8. [/docs/en/Troubleshooting.md](/docs/en/Troubleshooting.md): common issues and debugging
 
 ## 1. What This Is
 

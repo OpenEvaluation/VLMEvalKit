@@ -10,7 +10,7 @@ is_response_err = ImageBaseDataset.is_response_err
 
 
 def omni_remove_think_tag(s):
-    from vlmeval.api.seed_thirdparty.postprocess import extract_and_remove_think_tags
+    from vlmeval.smp.misc import extract_and_remove_think_tags
     if isinstance(s, str):
         pred, think = extract_and_remove_think_tags(s)
         pred = pred.strip() if len(pred.strip()) else think[0]

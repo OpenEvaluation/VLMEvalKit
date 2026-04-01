@@ -114,21 +114,30 @@ python run_gen.py --data DPGBench --model Janus-Pro-7B
 
 ## 6. 输出目录结构
 
-默认输出目录为 `./outputs`，也可通过 `MMEVAL_ROOT` 修改：
+输出目录优先级为：`--work-dir` > 环境变量 `MMEVAL_ROOT` > `./outputs`。
 
 ```bash
+# 方式 A：命令行参数（最高优先级）
+python run.py --data MMBench_DEV_EN --model InternVL3-8B --work-dir /path/to/outputs
+
+# 方式 B：环境变量
 export MMEVAL_ROOT=/path/to/outputs
 ```
 
 理解类评测的典型输出路径：
 
 ```
-outputs/
+{work_dir}/
   {model_name}/
-    T{date}_G{git_hash}/
-      {model_name}_{dataset}.tsv
-      {model_name}_{dataset}_{judge}_score.csv
+    T{date}_G{git_hash}/                        # 带时间戳的运行目录
+      {model_name}_{dataset}.tsv                 # 模型预测结果
+      {model_name}_{dataset}_{judge}_acc.csv     # 汇总指标（MCQ 数据集）
+      {model_name}_{dataset}_{judge}.tsv         # 逐样本 judge 结果（MCQ 数据集）
+    {model_name}_{dataset}.tsv -> T.../...       # 指向最新产物的软链接
+    {model_name}_{dataset}_{judge}_acc.csv -> ...
 ```
+
+`{model_name}/` 下的软链接始终指向最近一次运行的产物，方便快速访问而无需进入时间戳目录。
 
 生成类评测输出路径结构类似，但会包含额外的 sample/instance 级记录文件。
 

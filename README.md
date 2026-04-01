@@ -20,6 +20,7 @@
 - 中文文档：[/docs/zh-CN/README.md](/docs/zh-CN/README.md)
 - English Docs：[/docs/en/README.md](/docs/en/README.md)
 - Quickstart（中文 / English）：[/docs/zh-CN/Quickstart.md](/docs/zh-CN/Quickstart.md) / [/docs/en/Quickstart.md](/docs/en/Quickstart.md)
+- Tutorial (中文 / English): [/docs/zh-CN/Tutorial.md](/docs/zh-CN/Tutorial.md) / [/docs/en/Tutorial.md](/docs/en/Tutorial.md), The tutorial shows the entire process of using VLMEvalKit to evaluate a model on a dataset, using Seed2.0-Lite and MMMU_DEV_VAL as an example.
 - Workflow（中文 / English）：[/docs/zh-CN/Workflow.md](/docs/zh-CN/Workflow.md) / [/docs/en/Workflow.md](/docs/en/Workflow.md)
 - Model Interfaces（中文 / English）：[/docs/zh-CN/Model.md](/docs/zh-CN/Model.md) / [/docs/en/Model.md](/docs/en/Model.md)
 - Dataset Conventions（中文 / English）：[/docs/zh-CN/Dataset.md](/docs/zh-CN/Dataset.md) / [/docs/en/Dataset.md](/docs/en/Dataset.md)
@@ -27,6 +28,11 @@
 - Config System（中文 / English）：[/docs/zh-CN/ConfigSystem.md](/docs/zh-CN/ConfigSystem.md) / [/docs/en/ConfigSystem.md](/docs/en/ConfigSystem.md)
 - Environment（中文 / English）：[/docs/zh-CN/Environment.md](/docs/zh-CN/Environment.md) / [/docs/en/Environment.md](/docs/en/Environment.md)
 - Trouble Shooting（中文 / English）：[/docs/zh-CN/Troubleshooting.md](/docs/zh-CN/Troubleshooting.md) / [/docs/en/Troubleshooting.md](/docs/en/Troubleshooting.md)
+
+
+## QuickStart
+
+Please refer to the [Quickstart](/docs/en/Quickstart.md) and [Tutorial](/docs/en/Tutorial.md) for the quick start guide.
 
 ## 🎯 The Goal of VLMEvalKit
 
