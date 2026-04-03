@@ -8,7 +8,7 @@ class VTCBench(ImageBaseDataset):
     DATASET_ID = "MLLM-CL/VTCBench"
     # Dataset URL mapping - points to different splits of HuggingFace dataset
     DATASET_URL = {
-        "VTCBench": "https://tosv.byted.org/obj/vlmeval-data/data/VTC_All.tsv",
+        "VTCBench": "https://tosv.byted.org/obj/vlmeval-data/data/VTCBench.tsv",
         "VTC_Retrieval": "https://tosv.byted.org/obj/vlmeval-data/data/VTC_Retrieval.tsv",
         "VTC_Reasoning": "https://tosv.byted.org/obj/vlmeval-data/data/VTC_Reasoning.tsv",
         "VTC_Memory": "https://tosv.byted.org/obj/vlmeval-data/data/VTC_Memory.tsv"
