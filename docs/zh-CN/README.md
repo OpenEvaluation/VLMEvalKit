@@ -79,7 +79,17 @@ VLMEvalKit 的核心约定是：模型输入统一表示为一个“可交错”
 
 `run_gen.py` 针对 `SUPPORT_GEN=True` 的模型与数据集，按 `(model, dataset)` 执行生成与生成评测流程，推理入口在 `vlmeval/inference_gen.py`。
 
-### 3.3 输出目录与复现
+### 3.3 数据集浏览器
+
+`scripts/data_browser.py` 提供 Web 界面，可分页浏览任意数据集的样本表格（含内联图片缩略图）、`build_prompt` 输出，并支持按类别筛选与按字段子串搜索：
+
+```bash
+pip install flask pillow
+python scripts/data_browser.py                # 默认 http://0.0.0.0:7860
+python scripts/data_browser.py --port 8080    # 自定义端口
+```
+
+### 3.4 输出目录与复现
 
 输出根目录默认为 `./outputs`，可通过 `MMEVAL_ROOT` 指定。每次运行会生成一个 `eval_id`（包含日期与 git hash），便于复现与隔离不同运行：
 
