@@ -312,16 +312,19 @@ def download_file(url, filename=None, md5sum=None):
     return filename
 
 
-def ls(dirname='.', match=[], mode='all', level=1):
+def ls(dirname='.', match=[], mode='all', level=1, basename=False):
     if dirname in ['', None]:
         dirname = '.'
+
+    if basename:
+        assert level == 1, 'basename is only supported for level 1'
 
     if isinstance(level, str):
         assert '+' in level
         level = int(level[:-1])
         res = []
         for i in range(1, level + 1):
-            res.extend(ls(dirname, match=match, mode='file', level=i))
+            res.extend(ls(dirname, match=match, mode='file', level=i, basename=False))
         return res
 
     if dirname == '.':
@@ -344,12 +347,14 @@ def ls(dirname='.', match=[], mode='all', level=1):
             ans = [x for x in ans if osp.isdir(x)]
         elif mode == 'file':
             ans = [x for x in ans if not osp.isdir(x)]
+        if basename:
+            ans = [osp.basename(x) for x in ans]
         return ans
     else:
         dirs = [x for x in ans if osp.isdir(x)]
         res = []
         for d in dirs:
-            res.extend(ls(d, match=match, mode=mode, level=level - 1))
+            res.extend(ls(d, match=match, mode=mode, level=level - 1, basename=basename))
         return res
 
 

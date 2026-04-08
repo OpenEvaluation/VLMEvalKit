@@ -133,38 +133,37 @@ OBM25_GROUPS = {
 
 SEED20_GROUPS = {
     'Reasoning_Math': [
-        'MathVista_MINI', 'MathVision', 'DynaMath', 'MathKangaroo',
-        'MathVerse_MINI_Vision_Only', 'WeMath', 'MathCanvas'
+        'MathVista_MINI', 'MathVision', 'DynaMath', 'MathKangaroo', 'MathCanvas'
     ], 
     'Reasoning_Stem': [
-        'MMMU_DEV_VAL',  'MMMU_Pro_10c', 'MMMU_Pro_V', 
-        'EMMA', 'SFE', 'HiPhO', 'MedXpertQA_MM_test', 'MicroVQA', 
-        'XLRS-Bench-lite', 'PhyX_mini_MC', 'PhyX_mini_OE', 
+        'MMMU_DEV_VAL',  'MMMU_Pro_10c', 'MMMU_Pro_V', 'EMMA', 'SFE', 'HiPhO', 
+        'XLRS-Bench-lite', 'PhyX_mini_OE', 
         # Below are benchmarks not on the release candidate version
-        'MaCBench', 'VQARAD', 'MSEarthMCQ', 
+        # 'MaCBench', 'VQARAD', 'MSEarthMCQ', 'MedXpertQA_MM_test', 'MicroVQA', 
     ],
     'Reasoning_Puzzle': [
-        'LogicVista', 'VPCT', 'ZEROBench_fix', 'ZEROBench_sub_fix', 
-        'PuzzleWorld', 'ArcAGI1-Image', 'ArcAGI2-Image', 'VisuLogic'
+        'LogicVista', 'VPCT', 'ZEROBench', 'ZEROBench_sub', 
+        'ArcAGI1-Image', 'ArcAGI2-Image', 'VisuLogic',
+        # 'PuzzleWorld', 
     ],
     'Perception': [
-        'VLMBias', 'VLMBlind', 'RealWorldQA', 'BabyVision'
+        'VLMBias', 'VLMBlind', 'VisFactor', 'RealWorldQA', 'BabyVision'
     ],
     'GeneraVQA': [
-        'SimpleVQA', 'HallusionBench', 'MMStar', 'MMBench_DEV_EN_V11', 
-        'MMBench_DEV_CN_V11', 'MMVP', 'MUIRBench', 'MTVQA_TEST', 
-        'VisFactor', 'WorldVQA', 'VibeEval'
+        'SimpleVQA', 'HallusionBench', 'MMStar', 
+        # 'MMBench_DEV_EN_V11', 'MMBench_DEV_CN_V11', 'MMVP', 
+        'MUIRBench', 'MTVQA_TEST', 'WorldVQA', 'VibeEval'
     ],
     'InfoGraphics': [
-        'AI2D_TEST', 'ChartQAPro', 'OCRBench_v2', 'CharXiv_descriptive_val',
-        'CharXiv_reasoning_val',
+        'ChartQAPro', 'OCRBench_v2', 'CharXiv_descriptive_val', 'CharXiv_reasoning_val',
+        # 'AI2D_TEST', 
     ], 
     'Counting': [
         'CountBenchQA', 'FSC147', 'PointBench_SEED',
     ],
     'Spatial': [
-        'BLINK', 'MMSIBench_circular', 'TreeBench', 'RefSpatial_Bench',
-        'CV-Bench-2D', 'CV-Bench-3D', 'ERQA'
+        'BLINK', 'MMSIBench_circular', 'TreeBench', 'RefSpatial_Bench', 'ERQA'
+        # 'CV-Bench-2D', 'CV-Bench-3D', 
     ],
 }
 

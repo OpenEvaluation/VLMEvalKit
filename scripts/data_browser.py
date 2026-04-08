@@ -25,8 +25,10 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+import string
 from PIL import Image
 
+from vlmeval.dataset.VideoBench.video_dataset_config import supported_video_datasets
 from vlmeval.dataset import build_dataset
 from vlmeval.smp.misc import toliststr
 from vlmeval.smp.vlm import decode_base64_to_image
@@ -216,6 +218,8 @@ def _detect_category_columns(df: pd.DataFrame) -> dict[str, list[str]]:
     result: dict[str, list[str]] = {}
     for col in df.columns:
         if col in ("image", "image_path"):
+            continue
+        if len(col) == 1 and col in string.ascii_uppercase:
             continue
         col_lower = col.lower().replace("-", "_").replace(" ", "_")
         name_match = any(kw in col_lower for kw in CATEGORY_COL_KEYWORDS)
@@ -420,125 +424,147 @@ def _page_data(
 
 
 # ---------------------------------------------------------------------------
-# Flask app
+# Flask app / blueprint (for standalone or hub with url_prefix)
 # ---------------------------------------------------------------------------
 
-def create_app():
-    from flask import Flask, request, jsonify, Response
+from flask import Blueprint, Flask, Response, jsonify, request
 
+data_browser_bp = Blueprint("data_browser", __name__)
+
+_data_browser_state: dict[str, Any] = {}
+
+
+def _db_rebuild_order(state: dict[str, Any], shuffle: bool = False):
+    ds = state["dataset"]
+    n = len(ds.data)
+    return np.random.permutation(n) if shuffle else np.arange(n)
+
+
+def _db_get_filters_from_args(args):
+    cat_filters: dict[str, str] = {}
+    cat_json = args.get("cat_filters", "")
+    if cat_json:
+        try:
+            cat_filters = json.loads(cat_json)
+        except (json.JSONDecodeError, TypeError):
+            pass
+    search_col = args.get("search_col", "")
+    search_str = args.get("search_str", "")
+    return cat_filters, search_col, search_str
+
+
+def _db_compute_filtered(state, cat_filters, search_col, search_str):
+    ds = state["dataset"]
+    order = state["order"]
+    return _apply_filters(ds.data, order, cat_filters, search_col, search_str)
+
+
+@data_browser_bp.route("/")
+def data_browser_index():
+    api_root = getattr(data_browser_bp, "_api_root", "")
+    html = INDEX_HTML.replace("__API_ROOT__", json.dumps(api_root))
+    return Response(html, content_type="text/html; charset=utf-8")
+
+
+@data_browser_bp.route("/api/datasets")
+def api_datasets():
+    local = _list_local_tsvs()
+    return jsonify(ok=True, curated_groups=_CURATED_GROUPS, local=local)
+
+
+@data_browser_bp.route("/api/load", methods=["POST"])
+def api_load():
+    body = request.get_json(force=True)
+    name = (body.get("name") or "").strip()
+    if not name:
+        return jsonify(ok=False, error="请输入数据集名称。")
+    try:
+        with warnings.catch_warnings(record=True) as wrec:
+            warnings.simplefilter("always")
+            ds = build_dataset(name)
+        warn_txt = ""
+        if wrec:
+            warn_txt = "\n".join(str(w.message) for w in wrec[:5])
+    except Exception:
+        return jsonify(ok=False, error=f"build_dataset 异常：\n{traceback.format_exc()}")
+    if ds is None:
+        msg = f"无法构建数据集「{name}」。请检查名称或本地 TSV 文件。"
+        if warn_txt:
+            msg += "\n" + warn_txt
+        return jsonify(ok=False, error=msg)
+    n = len(ds.data)
+    order_mode = body.get("order", "sequential")
+    order = np.random.permutation(n) if order_mode == "shuffle" else np.arange(n)
+    page_size = int(body.get("page_size", 10))
+    _data_browser_state.update(dataset=ds, order=order, name=name, page_size=page_size)
+
+    cat_cols = _detect_category_columns(ds.data)
+    all_cols = [c for c in ds.data.columns if c not in ("image", "image_path")]
+
+    pd_info = _page_data(ds, order, 0, page_size)
+    pd_info.update(
+        ok=True,
+        name=name,
+        warn=warn_txt or None,
+        category_columns=cat_cols,
+        all_columns=all_cols,
+    )
+    return jsonify(pd_info)
+
+
+@data_browser_bp.route("/api/page", methods=["GET"])
+def api_page():
+    if "dataset" not in _data_browser_state:
+        return jsonify(ok=False, error="尚未加载数据集。")
+    page = int(request.args.get("page", 0))
+    page_size = int(request.args.get("page_size", _data_browser_state.get("page_size", 10)))
+    order_mode = request.args.get("order")
+    ds = _data_browser_state["dataset"]
+    if order_mode == "shuffle":
+        _data_browser_state["order"] = _db_rebuild_order(_data_browser_state, shuffle=True)
+    elif order_mode == "sequential":
+        _data_browser_state["order"] = _db_rebuild_order(_data_browser_state, shuffle=False)
+    _data_browser_state["page_size"] = page_size
+
+    cat_filters, search_col, search_str = _db_get_filters_from_args(request.args)
+    filtered = _db_compute_filtered(_data_browser_state, cat_filters, search_col, search_str)
+
+    pd_info = _page_data(ds, filtered, page, page_size)
+    pd_info.update(ok=True, name=_data_browser_state.get("name", ""))
+    return jsonify(pd_info)
+
+
+@data_browser_bp.route("/api/row/<int:gidx>")
+def api_row(gidx: int):
+    if "dataset" not in _data_browser_state:
+        return jsonify(ok=False, error="尚未加载数据集。")
+    ds = _data_browser_state["dataset"]
+    if gidx < 0 or gidx >= len(ds.data):
+        return jsonify(ok=False, error="行号越界。")
+    line = ds.data.iloc[gidx]
+    img_root = _resolve_img_root(ds)
+    images_html = _row_images_html(line, ds)
+    try:
+        msgs = ds.build_prompt(line)
+        prompt_html = _build_prompt_html(msgs, img_root=img_root)
+    except Exception as e:
+        prompt_html = f'<p class="error">build_prompt 失败：{html_mod.escape(str(e))}</p>'
+    return jsonify(ok=True, gidx=gidx, images_html=images_html, prompt_html=prompt_html)
+
+
+def register_data_browser(app: Flask, url_prefix: str = "") -> None:
+    """Mount the data browser blueprint (use *url_prefix* when embedding in a hub)."""
+    data_browser_bp._api_root = url_prefix.rstrip("/") if url_prefix else ""
+    if url_prefix:
+        app.register_blueprint(data_browser_bp, url_prefix=url_prefix)
+    else:
+        app.register_blueprint(data_browser_bp)
+
+
+def create_app(url_prefix: str = ""):
     app = Flask(__name__)
     app.config["JSON_AS_ASCII"] = False
-
-    state: dict[str, Any] = {}
-
-    def _rebuild_order(shuffle: bool = False):
-        ds = state["dataset"]
-        n = len(ds.data)
-        return np.random.permutation(n) if shuffle else np.arange(n)
-
-    def _get_filters_from_args(args):
-        cat_filters: dict[str, str] = {}
-        cat_json = args.get("cat_filters", "")
-        if cat_json:
-            try:
-                cat_filters = json.loads(cat_json)
-            except (json.JSONDecodeError, TypeError):
-                pass
-        search_col = args.get("search_col", "")
-        search_str = args.get("search_str", "")
-        return cat_filters, search_col, search_str
-
-    def _compute_filtered(cat_filters, search_col, search_str):
-        ds = state["dataset"]
-        order = state["order"]
-        return _apply_filters(ds.data, order, cat_filters, search_col, search_str)
-
-    @app.route("/")
-    def index():
-        return Response(INDEX_HTML, content_type="text/html; charset=utf-8")
-
-    @app.route("/api/datasets")
-    def api_datasets():
-        local = _list_local_tsvs()
-        return jsonify(ok=True, curated_groups=_CURATED_GROUPS, local=local)
-
-    @app.route("/api/load", methods=["POST"])
-    def api_load():
-        body = request.get_json(force=True)
-        name = (body.get("name") or "").strip()
-        if not name:
-            return jsonify(ok=False, error="请输入数据集名称。")
-        try:
-            with warnings.catch_warnings(record=True) as wrec:
-                warnings.simplefilter("always")
-                ds = build_dataset(name)
-            warn_txt = ""
-            if wrec:
-                warn_txt = "\n".join(str(w.message) for w in wrec[:5])
-        except Exception:
-            return jsonify(ok=False, error=f"build_dataset 异常：\n{traceback.format_exc()}")
-        if ds is None:
-            msg = f"无法构建数据集「{name}」。请检查名称或本地 TSV 文件。"
-            if warn_txt:
-                msg += "\n" + warn_txt
-            return jsonify(ok=False, error=msg)
-        n = len(ds.data)
-        order_mode = body.get("order", "sequential")
-        order = np.random.permutation(n) if order_mode == "shuffle" else np.arange(n)
-        page_size = int(body.get("page_size", 10))
-        state.update(dataset=ds, order=order, name=name, page_size=page_size)
-
-        cat_cols = _detect_category_columns(ds.data)
-        all_cols = [c for c in ds.data.columns if c not in ("image", "image_path")]
-
-        pd_info = _page_data(ds, order, 0, page_size)
-        pd_info.update(
-            ok=True,
-            name=name,
-            warn=warn_txt or None,
-            category_columns=cat_cols,
-            all_columns=all_cols,
-        )
-        return jsonify(pd_info)
-
-    @app.route("/api/page", methods=["GET"])
-    def api_page():
-        if "dataset" not in state:
-            return jsonify(ok=False, error="尚未加载数据集。")
-        page = int(request.args.get("page", 0))
-        page_size = int(request.args.get("page_size", state.get("page_size", 10)))
-        order_mode = request.args.get("order")
-        ds = state["dataset"]
-        if order_mode == "shuffle":
-            state["order"] = _rebuild_order(shuffle=True)
-        elif order_mode == "sequential":
-            state["order"] = _rebuild_order(shuffle=False)
-        state["page_size"] = page_size
-
-        cat_filters, search_col, search_str = _get_filters_from_args(request.args)
-        filtered = _compute_filtered(cat_filters, search_col, search_str)
-
-        pd_info = _page_data(ds, filtered, page, page_size)
-        pd_info.update(ok=True, name=state.get("name", ""))
-        return jsonify(pd_info)
-
-    @app.route("/api/row/<int:gidx>")
-    def api_row(gidx: int):
-        if "dataset" not in state:
-            return jsonify(ok=False, error="尚未加载数据集。")
-        ds = state["dataset"]
-        if gidx < 0 or gidx >= len(ds.data):
-            return jsonify(ok=False, error="行号越界。")
-        line = ds.data.iloc[gidx]
-        img_root = _resolve_img_root(ds)
-        images_html = _row_images_html(line, ds)
-        try:
-            msgs = ds.build_prompt(line)
-            prompt_html = _build_prompt_html(msgs, img_root=img_root)
-        except Exception as e:
-            prompt_html = f'<p class="error">build_prompt 失败：{html_mod.escape(str(e))}</p>'
-        return jsonify(ok=True, gidx=gidx, images_html=images_html, prompt_html=prompt_html)
-
+    register_data_browser(app, url_prefix)
     return app
 
 
@@ -726,6 +752,7 @@ tr{cursor:pointer}
 </div>
 
 <script>
+const API_ROOT = __API_ROOT__;
 const S={page:0,n_pages:0,total:0,totalUnfiltered:0,slice_idx:[],columns:[],selectedRow:-1,
          catCols:{},allCols:[]};
 const $=id=>document.getElementById(id);
@@ -734,9 +761,10 @@ function setStatus(msg){$('status').innerHTML=msg}
 function openLightbox(src){$('lb-img').src=src;$('lightbox').classList.add('active')}
 function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML}
 
-async function api(url,opts){
+async function api(path,opts){
   showLoading(true);
-  try{const r=await fetch(url,opts);return await r.json()}
+  const u=(path.startsWith('http')||path.startsWith('//'))?path:(API_ROOT+path);
+  try{const r=await fetch(u,opts);return await r.json()}
   catch(e){return{ok:false,error:String(e)}}
   finally{showLoading(false)}
 }

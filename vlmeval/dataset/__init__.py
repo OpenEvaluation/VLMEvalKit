@@ -110,7 +110,7 @@ from .VideoBench import (
     QBench_Video, QBench_Video_MCQ, QBench_Video_VQA,
     Video_Holmes, VCRBench, CGAVCounting, EgoExoBench_MCQ, DREAM, MMSIVideoBench, VideoMMMU,
     VSIBench, MVUEval, OMTGBench, V2PBench, STIBench, DSRBench, MMSIVideoBench_EASI,
-    VsiBench_EASI, VsiSuperRecall_EASI, VsiSuperCount_EASI, SiteBenchVideo
+    VsiBench_EASI, VsiSuperRecall_EASI, VsiSuperCount_EASI, SiteBenchVideo, WebVR
 )
 from .refspatial import RefSpatial
 from .SArena import SArena_MINI
@@ -344,7 +344,7 @@ VIDEO_DATASET = [
     QBench_Video, QBench_Video_MCQ, QBench_Video_VQA,
     Video_Holmes, VCRBench, CGAVCounting, EgoExoBench_MCQ, DREAM, MMSIVideoBench, VideoMMMU,
     VSIBench, MVUEval, OMTGBench, V2PBench, STIBench, DSRBench, MMSIVideoBench_EASI,
-    VsiBench_EASI, VsiSuperRecall_EASI, VsiSuperCount_EASI, SiteBenchVideo,
+    VsiBench_EASI, VsiSuperRecall_EASI, VsiSuperCount_EASI, SiteBenchVideo, WebVR,
 ]
 
 TEXT_DATASET = [

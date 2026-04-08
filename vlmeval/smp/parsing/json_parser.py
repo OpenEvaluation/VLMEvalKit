@@ -3,6 +3,7 @@
 import json
 import logging
 import re
+from json_repair import repair_json
 
 
 def parse_json(
@@ -40,6 +41,12 @@ def parse_json(
 
     try:
         resp = eval(json_str)
+        return resp
+    except:
+        pass
+
+    try:
+        resp = repair_json(json_str, return_objects=True)
         return resp
     except:
         pass

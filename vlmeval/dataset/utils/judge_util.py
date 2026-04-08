@@ -24,6 +24,7 @@ JudgeAbbr_JudgeName = {
     'gpt-oss-120b': 'gpt-oss-120b',
     'qwen-max': 'qwen-max',
     'gemini-2.5-flash': 'gemini-2.5-flash',
+    'kimi-k2.5-modelcard': 'kimi-k2.5-modelcard',
 }
 
 JudgeName_OpenRouterName = {

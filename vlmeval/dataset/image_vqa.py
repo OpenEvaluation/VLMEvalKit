@@ -233,6 +233,7 @@ class OCRBench(ImageBaseDataset):
     }
     DATASET_MD5 = {'OCRBench': 'e953d98a987cc6e26ef717b61260b778'}
     RATING_FORMAT = '{model_name}_{dataset_name}_score.json'
+    FORCE_NORMALIZE = 0.1
 
     # It returns a dictionary
     @classmethod
@@ -292,8 +293,6 @@ class OCRBench(ImageBaseDataset):
             (final_score_dict['Text Recognition'] + final_score_dict['Scene Text-centric VQA']
              + final_score_dict['Doc-oriented VQA'] + final_score_dict['Key Information Extraction']
              + final_score_dict['Handwritten Mathematical Expression Recognition'])
-        final_score_dict['Final Score Norm'] = (
-            float(final_score_dict['Final Score']) / 10)
         score_pth = get_intermediate_file_path(eval_file, '_score', 'json')
         dump(final_score_dict, score_pth)
         return final_score_dict
@@ -304,7 +303,7 @@ class OCRBench(ImageBaseDataset):
         score_pth = osp.join(root, score_pth)
         assert osp.exists(score_pth), f'Score file {score_pth} does not exist.'
         score = load(score_pth)
-        ret = {'overall': score['Final Score']}
+        ret = {'overall': score['Final Score'] * cls.FORCE_NORMALIZE}
         if verbose:
             ret['rating'] = score
         return ret
@@ -1698,6 +1697,8 @@ class VGRPBench(ImageBaseDataset):
 class MMVet(ImageBaseDataset):
     TYPE = 'VQA'
     DEFAULT_JUDGE = 'gpt-4-turbo'
+    JUDGE_FORMAT = '{model_name}_{dataset_name}_{judge_name}.tsv'
+    RATING_FORMAT = '{model_name}_{dataset_name}_{judge_name}_score.csv'
 
     DATASET_URL = {
         'MMVet':
@@ -1709,6 +1710,19 @@ class MMVet(ImageBaseDataset):
         'MMVet': '748aa6d4aa9d4de798306a63718455e3',
         'MMVet_Hard': '63a598819a936a2e77c410a78a21ff16'
     }
+
+    @classmethod
+    def report_score(cls, model_name, dataset_name, root, verbose=False, **kwargs):
+        rating_file = cls.rating_file_basename(model_name, dataset_name, **kwargs)
+        rating_file = osp.join(root, rating_file)
+        df = load(rating_file)
+        sub = df[df['Category'] == 'Overall']
+        assert len(sub) == 1, sub
+        overall = float(sub.iloc[0]['acc'])
+        res = {'overall': overall}
+        if verbose:
+            res['rating'] = {k: v for k, v in zip(df['Category'], df['acc'])}
+        return res
 
     # It returns a DataFrame
     @classmethod
@@ -3610,6 +3624,7 @@ class OCRBench_v2(ImageBaseDataset):
             'overall_en': rating['English Overall Score'],
             'overall_cn': rating['Chinese Overall Score'],
         }
+        res['overall'] = (res['overall_en'] + res['overall_cn']) / 2
         if verbose:
             res['rating'] = rating
         return res
@@ -3808,6 +3823,7 @@ class MathCanvas(ImageBaseDataset):
             'no_image_acc': rating['accuracy_by_question_image_count']['No Image']['accuracy'],
             'with_image_acc': rating['accuracy_by_question_image_count']['Has Image']['accuracy'],
         }
+        res['overall'] = res['overall_complete']
         if verbose:
             res['rating'] = rating
         return res

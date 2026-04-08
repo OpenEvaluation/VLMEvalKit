@@ -1042,6 +1042,10 @@ class CVBench(ImageMCQDataset):
         "CV-Bench-3D": "bb94c0d568d652d15b60e001ac40a170",
     }
 
+    # evaluate() writes judge output as *_<judge>_result.tsv and accuracy as *_acc.csv
+    JUDGE_FORMAT = '{model_name}_{dataset_name}_{judge_name}_result.tsv'
+    RATING_FORMAT = '{model_name}_{dataset_name}_acc.csv'
+
     def build_prompt(self, line):
         if isinstance(line, int):
             line = self.data.iloc[line]
@@ -1451,7 +1455,7 @@ class LEGO(ImageMCQDataset):
 
 class VisuLogic(ImageMCQDataset):
     DEFAULT_JUDGE = 'exact_matching'
-    RATING_FORMAT = '{model_name}_{dataset_name}_acc.tsv'
+    RATING_FORMAT = '{model_name}_{dataset_name}_acc.csv'
 
     DATASET_URL = {
         'VisuLogic': 'https://opencompass.openxlab.space/utils/VLMEval/VisuLogic.tsv'
@@ -2085,6 +2089,7 @@ class VLMBlind(ImageMCQDataset):
     DATASET_MD5 = {
         'VLMBlind': 'e0f960236afe08f9fa48e8ccc908b2a9',
     }
+    RATING_FORMAT = '{model_name}_{dataset_name}_acc.csv'
 
     def extract_content_in_braces(self, input_str):
         import re
@@ -2408,8 +2413,6 @@ class TreeBench(ImageMCQDataset):
 
     TYPE = 'MCQ'
     DEFAULT_JUDGE = 'chatgpt-0125'
-    JUDGE_FORMAT = '{model_name}_{dataset_name}_judge.tsv'
-    RATING_FORMAT = '{model_name}_{dataset_name}_acc.csv'
 
     DATASET_URL = {
         'TreeBench': 'https://opencompass.openxlab.space/utils/VLMEval/TreeBench.tsv',

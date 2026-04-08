@@ -20,7 +20,7 @@ class OmniDocBench(ImageBaseDataset):
     DATASET_URL = {'OmniDocBench':'https://huggingface.co/datasets/ouyanglinke/OmniDocBench_tsv/resolve/main/OmniDocBench.tsv'}
     DATASET_MD5 = {'OmniDocBench': '0fa5ccf31e682e219cb9ca83da741a59'}
 
-    RATING_FORMAT = '{model_name}_{dataset_name}_overall.tsv'
+    RATING_FORMAT = '{model_name}_{dataset_name}_overall.csv'
 
     system_prompt = r'''You are an AI assistant specialized in converting PDF images to Markdown format. Please follow these instructions for the conversion:
 

@@ -40,6 +40,10 @@ class ImageBaseDataset:
     RATING_FORMAT = "{model_name}_{dataset_name}_acc.csv"
     JUDGE_FORMAT = "{model_name}_{dataset_name}_openai_result.tsv"
     FAIL_MSG = 'Failed to obtain answer via API.'
+    # if FORCE_NORMALIZE > 0, then normalize the score by FORCE_NORMALIZE
+    # if FORCE_NORMALIZE == -1, do not do any normalization
+    # if FORCE_NORMALIZE == 0, normalize the score by 100, if all the scores are between 0 and 1.
+    FORCE_NORMALIZE = 0
 
     def __init__(self, dataset='MMBench', skip_noimg=True):
         ROOT = LMUDataRoot()
@@ -151,7 +155,8 @@ class ImageBaseDataset:
             if file_md5 is None or md5(data_path) == file_md5:
                 pass
             else:
-                warnings.warn(f'The tsv file is in {data_root}, but the md5 does not match, will re-download')
+                warnings.warn(
+                    f'The tsv file {data_path} is in {data_root}, but the md5 does not match, will re-download')
                 download_file(url, data_path)
                 update_flag = True
         else:
@@ -340,6 +345,10 @@ class ImageBaseDataset:
 
     @classmethod
     def parse_df_rating(self, df, factor=100):
+        FORCE = self.FORCE_NORMALIZE > 0
+        if FORCE:
+            factor = self.FORCE_NORMALIZE
+
         if len(df) > 1:
             if 'split' in df:
                 for sp_name in ['test', 'validation', 'circular_none']:
@@ -359,10 +368,37 @@ class ImageBaseDataset:
             if k.lower() == 'overall':
                 dic[k.lower()] = dic.pop(k)
                 break
-        if 'overall' in dic and dic['overall'] > 1:
+        if FORCE:
+            dic = {k: v * factor if not istype(v, str) else v for k, v in dic.items()}
             return dic
-        dic = {k: v * factor if not istype(v, str) else v for k, v in dic.items()}
-        return dic
+        elif self.FORCE_NORMALIZE == -1 or ('overall' in dic and dic['overall'] > 1):
+            return dic
+        else:
+            dic = {k: v * factor if not istype(v, str) else v for k, v in dic.items()}
+            return dic
+
+    @classmethod
+    def parse_dict_rating(self, dic, factor=100):
+        FORCE = self.FORCE_NORMALIZE > 0
+        if FORCE:
+            factor = self.FORCE_NORMALIZE
+
+        overall_keys = []
+        for k in dic.keys():
+            if k.lower() == 'overall':
+                overall_keys.append(k)
+        assert len(overall_keys) == 1, f'Overall key found multiple times in {dic.keys()}'
+        overall_key = overall_keys[0]
+        overall = dic.pop(overall_key)
+        dic['overall'] = overall
+        if FORCE:
+            dic = {k: v * factor if not istype(v, str) else v for k, v in dic.items()}
+            return dic
+        elif self.FORCE_NORMALIZE == -1 or ('overall' in dic and dic['overall'] > 1):
+            return dic
+        else:
+            dic = {k: v * factor if not istype(v, str) else v for k, v in dic.items()}
+            return dic
 
     @classmethod
     def report_score(cls, model_name, dataset_name, root, verbose=False, **kwargs):
@@ -371,11 +407,8 @@ class ImageBaseDataset:
         rating = load(rating_file)
         overall = None
         if isinstance(rating, dict):
-            for k in rating.keys():
-                if k.lower() == 'overall':
-                    overall = rating[k]
-                    rating[k.lower()] = rating.pop(k)
-                    break
+            rating = cls.parse_dict_rating(rating)
+            overall = rating.get('overall', None)
         elif isinstance(rating, pd.DataFrame):
             rating = cls.parse_df_rating(rating)
             overall = rating.get('overall', None)

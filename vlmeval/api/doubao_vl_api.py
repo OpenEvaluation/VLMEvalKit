@@ -209,6 +209,18 @@ class DoubaoVL(DoubaoVLWrapper):
         return super(DoubaoVL, self).generate(message)
 
 
+class DoubaoArkDemo(DoubaoVL):
+
+    def __init__(self, *args, **kwargs):
+        assert 'ARK_API_KEY' in os.environ, 'Please set the environment variable ARK_API_KEY.'
+        assert 'ARK_API_MODEL' in os.environ, 'Please set the environment variable ARK_API_MODEL.'
+        kwargs['key'] = os.environ['ARK_API_KEY']
+        kwargs['model'] = os.environ['ARK_API_MODEL']
+        if 'ARK_API_BASE' in os.environ:
+            kwargs['api_base'] = os.environ['ARK_API_BASE']
+        super().__init__(*args, **kwargs)
+
+
 if __name__ == '__main__':
     # export DOUBAO_VL_KEY=''
     # export DOUBAO_VL_ENDPOINT=''

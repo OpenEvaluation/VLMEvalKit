@@ -285,6 +285,10 @@ dsr_variants = [
 dsr_dataset = _build_video_variants(dsr_subsets, DSRBench, dsr_variants)
 
 
+webvr_dataset = {
+    'WebVR_1fps': partial(WebVR, dataset='WebVR', fps=1),
+}
+
 supported_video_datasets = {}
 
 dataset_groups = [
@@ -294,7 +298,8 @@ dataset_groups = [
     vcrbench_dataset, cg_av_counting_dataset, video_mmlu_dataset, egoexobench_dataset,
     videommmu_dataset, dream_1k_dataset, vsibench_dataset, mvu_eval_dataset, omtg_dataset,
     v2pbench_dataset, sti_dataset, dsr_dataset, vsi_easi_dataset, mmsivideo_easi_dataset,
-    vsisuper_recall_easi_dataset, vsisuper_count_easi_dataset, sitebenchvideo_dataset
+    vsisuper_recall_easi_dataset, vsisuper_count_easi_dataset, sitebenchvideo_dataset,
+    webvr_dataset
 ]
 
 for grp in dataset_groups:

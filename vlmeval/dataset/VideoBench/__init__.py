@@ -30,6 +30,7 @@ from .videomme import VideoMME
 from .videommmu import VideoMMMU
 from .vsibench import VSIBench
 from .vsibench_easi import VsiBench_EASI, VsiSuperRecall_EASI, VsiSuperCount_EASI
+from .webvr import WebVR
 from .worldsense import WorldSense
 
 __all__ = [
@@ -77,5 +78,6 @@ __all__ = [
     'VsiBench_EASI',
     'VsiSuperRecall_EASI',
     'VsiSuperCount_EASI',
+    "WebVR",
     "WorldSense",
 ]
