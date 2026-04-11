@@ -80,6 +80,7 @@ class OmniDocBench(ImageBaseDataset):
         res = {}
         res['overall_en'] = rating['overall_EN']
         res['overall_cn'] = rating['overall_CH']
+        res['overall'] = (rating['overall_EN'] + rating['overall_CH']) / 2
         if verbose:
             res['rating'] = rating
         return res

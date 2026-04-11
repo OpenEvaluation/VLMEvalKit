@@ -111,6 +111,8 @@ class HiPhODataset(ImageBaseDataset):
     DEFAULT_JUDGE = 'gemini-2.5-flash'
     JUDGE_FORMAT = "{model_name}_{dataset_name}_{judge_name}.tsv"
     RATING_FORMAT = "{model_name}_{dataset_name}_{judge_name}_score.json"
+    OVERALL_KEY = 'mean_score_rate'
+    FORCE_NORMALIZE = -1
 
     def __init__(self, dataset='HiPhO', skip_noimg=False, language=None):
         """Initialize dataset"""
@@ -769,19 +771,6 @@ class HiPhODataset(ImageBaseDataset):
         print(f"🎯 Coarse-grained score: "
               f"{results['coarse_grained_total_score']:.2f} "
               f"({results['coarse_grained_score_rate']:.2f}%)")
-
-    @classmethod
-    def report_score(cls, model_name, dataset_name, root, verbose=False, **kwargs):
-        judge_name = kwargs['judge_name'] if 'judge_name' in kwargs else cls.DEFAULT_JUDGE
-        rating_file = cls.RATING_FORMAT.format(model_name=model_name, dataset_name=dataset_name, judge_name=judge_name)
-        rating_file = osp.join(root, rating_file)
-        rating = load(rating_file)
-        overall = rating['mean_score_rate']
-        res = {}
-        res['overall'] = overall
-        if verbose:
-            res['rating'] = rating
-        return res
 
 
 class HiPhO_BoN(HiPhODataset):

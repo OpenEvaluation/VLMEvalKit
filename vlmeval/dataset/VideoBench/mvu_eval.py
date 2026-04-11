@@ -171,61 +171,9 @@ class MVUEval(VideoBaseDataset):
 
     # ===================== 2) Single video frame extraction (reuse DREAM logic) =====================
     def save_video_frames_single(self, video_id):
-        import decord
-        from PIL import Image
-        import portalocker
-
-        if self.fps > 0:
-            vid_path = osp.join(self.data_root, video_id + '.mp4')
-            vid = decord.VideoReader(vid_path)
-
-            total_frames = len(vid)
-            video_fps = vid.get_avg_fps()
-            total_duration = total_frames / video_fps
-
-            required_frames = int(total_duration * self.fps)
-            step_size = video_fps / self.fps
-            indices = [int(i * step_size) for i in range(required_frames)]
-
-            frame_paths = self.frame_paths_fps(video_id, len(indices))
-            flag = np.all([osp.exists(p) for p in frame_paths])
-            if flag:
-                return frame_paths
-
-            lock_path = osp.join(self.frame_root, video_id + '.lock')
-            with portalocker.Lock(lock_path, 'w', timeout=30):
-                if np.all([osp.exists(p) for p in frame_paths]):
-                    return frame_paths
-                images = [vid[i].asnumpy() for i in indices]
-                images = [Image.fromarray(arr) for arr in images]
-                for im, pth in zip(images, frame_paths):
-                    if not osp.exists(pth):
-                        im.save(pth)
-            return frame_paths
-        else:
-            import decord
-            from PIL import Image
-            import portalocker
-
-            frame_paths = self.frame_paths(video_id)
-            flag = np.all([osp.exists(p) for p in frame_paths])
-            if flag:
-                return frame_paths
-
-            lock_path = osp.join(self.frame_root, video_id + '.lock')
-            with portalocker.Lock(lock_path, 'w', timeout=30):
-                if np.all([osp.exists(p) for p in frame_paths]):
-                    return frame_paths
-                vid_path = osp.join(self.data_root, video_id + '.mp4')
-                vid = decord.VideoReader(vid_path)
-                step_size = len(vid) / (self.nframe + 1)
-                indices = [int(i * step_size) for i in range(1, self.nframe + 1)]
-                images = [vid[i].asnumpy() for i in indices]
-                images = [Image.fromarray(arr) for arr in images]
-                for im, pth in zip(images, frame_paths):
-                    if not osp.exists(pth):
-                        im.save(pth)
-            return frame_paths
+        vid_path = osp.join(self.data_root, video_id + '.mp4')
+        frame_paths, _, _ = self._save_video_frames_core(vid_path, video_id)
+        return frame_paths
 
     # ===================== 3) build_prompt: multiple videos + question + options =====================
     def build_prompt(self, line, video_llm=False, dataset=None, **kwargs):

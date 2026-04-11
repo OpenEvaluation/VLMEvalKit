@@ -144,40 +144,7 @@ class TempCompass_MCQ(VideoBaseDataset):
 
     def save_video_frames(self, line):
         vid_path = osp.join(self.data_root, line['prefix'], line['video'] + line['suffix'])
-        import decord
-        vid = decord.VideoReader(vid_path)
-        video_info = {
-            'fps': vid.get_avg_fps(),
-            'n_frames': len(vid),
-        }
-        if self.nframe > 0 and self.fps < 0:
-            step_size = len(vid) / (self.nframe + 1)
-            indices = [int(i * step_size) for i in range(1, self.nframe + 1)]
-            frame_paths = self.frame_paths(line['video'])
-        elif self.fps > 0:
-            # not constrained by num_frames, get frames by fps
-            total_duration = video_info['n_frames'] / video_info['fps']
-            required_frames = int(total_duration * self.fps)
-            step_size = video_info['fps'] / self.fps
-            indices = [int(i * step_size) for i in range(required_frames)]
-            frame_paths = self.frame_paths_fps(line['video'], len(indices))
-
-        flag = np.all([osp.exists(p) for p in frame_paths])
-
-        if not flag:
-            lock_path = osp.splitext(vid_path)[0] + '.lock'
-            with portalocker.Lock(lock_path, 'w', timeout=30):
-                if not np.all([osp.exists(p) for p in frame_paths]):
-                    images = [vid[i].asnumpy() for i in indices]
-                    images = [Image.fromarray(arr) for arr in images]
-                    for im, pth in zip(images, frame_paths):
-                        if not osp.exists(pth):
-                            im.save(pth)
-
-        return frame_paths
-
-    def save_video_into_images(self, line):
-        frame_paths = self.save_video_frames(line)
+        frame_paths, _, _ = self._save_video_frames_core(vid_path, line['video'])
         return frame_paths
 
     def build_prompt(self, line, video_llm):
@@ -191,8 +158,7 @@ class TempCompass_MCQ(VideoBaseDataset):
         if video_llm:
             message.append(dict(type='video', value=video_path))
         else:
-            img_frame_paths = self.save_video_into_images(line)
-            for im in img_frame_paths:
+            for im in self.save_video_frames(line):
                 message.append(dict(type='image', value=im))
         message.append(dict(type='text', value=question))
         message.append(dict(type='text', value='\nPlease directly give the best option:'))
@@ -342,40 +308,7 @@ class TempCompass_Captioning(VideoBaseDataset):
 
     def save_video_frames(self, line):
         vid_path = osp.join(self.data_root, line['prefix'], line['video'] + line['suffix'])
-        import decord
-        vid = decord.VideoReader(vid_path)
-        video_info = {
-            'fps': vid.get_avg_fps(),
-            'n_frames': len(vid),
-        }
-        if self.nframe > 0 and self.fps < 0:
-            step_size = len(vid) / (self.nframe + 1)
-            indices = [int(i * step_size) for i in range(1, self.nframe + 1)]
-            frame_paths = self.frame_paths(line['video'])
-        elif self.fps > 0:
-            # not constrained by num_frames, get frames by fps
-            total_duration = video_info['n_frames'] / video_info['fps']
-            required_frames = int(total_duration * self.fps)
-            step_size = video_info['fps'] / self.fps
-            indices = [int(i * step_size) for i in range(required_frames)]
-            frame_paths = self.frame_paths_fps(line['video'], len(indices))
-
-        flag = np.all([osp.exists(p) for p in frame_paths])
-
-        if not flag:
-            lock_path = osp.splitext(vid_path)[0] + '.lock'
-            with portalocker.Lock(lock_path, 'w', timeout=30):
-                if not np.all([osp.exists(p) for p in frame_paths]):
-                    images = [vid[i].asnumpy() for i in indices]
-                    images = [Image.fromarray(arr) for arr in images]
-                    for im, pth in zip(images, frame_paths):
-                        if not osp.exists(pth):
-                            im.save(pth)
-
-        return frame_paths
-
-    def save_video_into_images(self, line):
-        frame_paths = self.save_video_frames(line)
+        frame_paths, _, _ = self._save_video_frames_core(vid_path, line['video'])
         return frame_paths
 
     def build_prompt(self, line, video_llm):
@@ -389,8 +322,7 @@ class TempCompass_Captioning(VideoBaseDataset):
         if video_llm:
             message.append(dict(type='video', value=video_path))
         else:
-            img_frame_paths = self.save_video_into_images(line)
-            for im in img_frame_paths:
+            for im in self.save_video_frames(line):
                 message.append(dict(type='image', value=im))
         message.append(dict(type='text', value=question))
         return message
@@ -537,40 +469,7 @@ class TempCompass_YorN(VideoBaseDataset):
 
     def save_video_frames(self, line):
         vid_path = osp.join(self.data_root, line['prefix'], line['video'] + line['suffix'])
-        import decord
-        vid = decord.VideoReader(vid_path)
-        video_info = {
-            'fps': vid.get_avg_fps(),
-            'n_frames': len(vid),
-        }
-        if self.nframe > 0 and self.fps < 0:
-            step_size = len(vid) / (self.nframe + 1)
-            indices = [int(i * step_size) for i in range(1, self.nframe + 1)]
-            frame_paths = self.frame_paths(line['video'])
-        elif self.fps > 0:
-            # not constrained by num_frames, get frames by fps
-            total_duration = video_info['n_frames'] / video_info['fps']
-            required_frames = int(total_duration * self.fps)
-            step_size = video_info['fps'] / self.fps
-            indices = [int(i * step_size) for i in range(required_frames)]
-            frame_paths = self.frame_paths_fps(line['video'], len(indices))
-
-        flag = np.all([osp.exists(p) for p in frame_paths])
-
-        if not flag:
-            lock_path = osp.splitext(vid_path)[0] + '.lock'
-            with portalocker.Lock(lock_path, 'w', timeout=30):
-                if not np.all([osp.exists(p) for p in frame_paths]):
-                    images = [vid[i].asnumpy() for i in indices]
-                    images = [Image.fromarray(arr) for arr in images]
-                    for im, pth in zip(images, frame_paths):
-                        if not osp.exists(pth):
-                            im.save(pth)
-
-        return frame_paths
-
-    def save_video_into_images(self, line):
-        frame_paths = self.save_video_frames(line)
+        frame_paths, _, _ = self._save_video_frames_core(vid_path, line['video'])
         return frame_paths
 
     def build_prompt(self, line, video_llm):
@@ -584,8 +483,7 @@ class TempCompass_YorN(VideoBaseDataset):
         if video_llm:
             message.append(dict(type='video', value=video_path))
         else:
-            img_frame_paths = self.save_video_into_images(line)
-            for im in img_frame_paths:
+            for im in self.save_video_frames(line):
                 message.append(dict(type='image', value=im))
         message.append(dict(type='text', value=question))
         message.append(dict(type='text', value='\nPlease answer yes or no:'))

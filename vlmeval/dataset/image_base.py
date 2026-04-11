@@ -44,6 +44,7 @@ class ImageBaseDataset:
     # if FORCE_NORMALIZE == -1, do not do any normalization
     # if FORCE_NORMALIZE == 0, normalize the score by 100, if all the scores are between 0 and 1.
     FORCE_NORMALIZE = 0
+    OVERALL_KEY = 'overall'
 
     def __init__(self, dataset='MMBench', skip_noimg=True):
         ROOT = LMUDataRoot()
@@ -364,14 +365,15 @@ class ImageBaseDataset:
         dic = dict(df.iloc[0])
         dic = {k: v for k, v in dic.items() if not pd.isna(v) and k != 'split'}
         dic = {k: float(v) if isinstance(v, float) else v for k, v in dic.items()}
+        OVERALL = self.OVERALL_KEY
         for k in dic:
-            if k.lower() == 'overall':
+            if k.lower() == OVERALL:
                 dic[k.lower()] = dic.pop(k)
                 break
         if FORCE:
             dic = {k: v * factor if not istype(v, str) else v for k, v in dic.items()}
             return dic
-        elif self.FORCE_NORMALIZE == -1 or ('overall' in dic and dic['overall'] > 1):
+        elif self.FORCE_NORMALIZE == -1 or (OVERALL in dic and dic[OVERALL] > 1):
             return dic
         else:
             dic = {k: v * factor if not istype(v, str) else v for k, v in dic.items()}
@@ -384,17 +386,18 @@ class ImageBaseDataset:
             factor = self.FORCE_NORMALIZE
 
         overall_keys = []
+        OVERALL = self.OVERALL_KEY
         for k in dic.keys():
-            if k.lower() == 'overall':
+            if k.lower() == OVERALL:
                 overall_keys.append(k)
         assert len(overall_keys) == 1, f'Overall key found multiple times in {dic.keys()}'
         overall_key = overall_keys[0]
         overall = dic.pop(overall_key)
-        dic['overall'] = overall
+        dic[OVERALL] = overall
         if FORCE:
             dic = {k: v * factor if not istype(v, str) else v for k, v in dic.items()}
             return dic
-        elif self.FORCE_NORMALIZE == -1 or ('overall' in dic and dic['overall'] > 1):
+        elif self.FORCE_NORMALIZE == -1 or (OVERALL in dic and dic[OVERALL] > 1):
             return dic
         else:
             dic = {k: v * factor if not istype(v, str) else v for k, v in dic.items()}
@@ -405,16 +408,18 @@ class ImageBaseDataset:
         rating_file = cls.rating_file_basename(model_name, dataset_name, **kwargs)
         rating_file = osp.join(root, rating_file)
         rating = load(rating_file)
-        overall = None
+        overall_score = None
+        OVERALL = cls.OVERALL_KEY
+        assert OVERALL.lower() == OVERALL, f'OVERALL_KEY must be a string, but got {OVERALL}'
         if isinstance(rating, dict):
             rating = cls.parse_dict_rating(rating)
-            overall = rating.get('overall', None)
+            overall_score = rating.get(OVERALL, None)
         elif isinstance(rating, pd.DataFrame):
             rating = cls.parse_df_rating(rating)
-            overall = rating.get('overall', None)
-        assert overall is not None, f'Overall rating not found in {rating_file}'
+            overall_score = rating.get(OVERALL, None)
+        assert overall_score is not None, f'Overall rating not found in {rating_file}'
         res = {}
-        res['overall'] = overall
+        res['overall'] = overall_score
         if verbose:
             res['rating'] = rating
         return res

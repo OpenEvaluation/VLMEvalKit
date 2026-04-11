@@ -1,7 +1,13 @@
 from vlmeval.smp import *
 import os
+import time
+import hashlib
 from vlmeval.api.base import BaseAPI
 from volcenginesdkarkruntime import Ark
+import threading
+
+VIDEO_CACHE_FILE = osp.join(LMUDataRoot(), 'video_file_cache_volc.json')
+LOCK = threading.Lock()
 
 
 class DoubaoVLWrapper(BaseAPI):
@@ -15,7 +21,7 @@ class DoubaoVLWrapper(BaseAPI):
                  temperature: float = 0,
                  timeout: int = 60,
                  max_tokens: int = 4096,
-                 api_base: str = 'https://ark.cn-beijing.volces.com/api/v3',  # 使用系统推荐的服务区域地址
+                 api_base: str = 'https://ark.cn-beijing.volces.com/api/v3',
                  img_size: int = -1,
                  compress: str = None,
                  detail: str = None,
@@ -70,6 +76,16 @@ class DoubaoVLWrapper(BaseAPI):
             base_url=self.api_base,
             timeout=self.timeout
         )
+
+        if osp.exists(VIDEO_CACHE_FILE):
+            try:
+                raw_cache = load(VIDEO_CACHE_FILE)
+                self._video_file_cache = self._migrate_cache(raw_cache)
+            except Exception as e:
+                print(f'Error loading video file cache: {type(e)} {str(e)}')
+                self._video_file_cache = {}
+        else:
+            self._video_file_cache = {}
 
         self.logger.info(f'Using API Base: {self.api_base}; End Point: {self.endpoint}; API Key: {self.key}')
 
@@ -156,6 +172,161 @@ class DoubaoVLWrapper(BaseAPI):
                                 content_item['image_url'], target_size=self.img_size, compress=self.compress)
         return oai_messages
 
+    def _video_cache_key(self, video_path, fps):
+        abs_path = os.path.abspath(video_path)
+        mtime = os.path.getmtime(abs_path)
+        raw = f'{abs_path}|{mtime}|{fps}'
+        return hashlib.md5(raw.encode()).hexdigest()
+
+    @staticmethod
+    def _migrate_cache(raw_cache):
+        """Convert old format {key: file_id_str} to new format {key: {file_id, last_used}}."""
+        migrated = {}
+        for k, v in raw_cache.items():
+            if isinstance(v, str):
+                migrated[k] = {'file_id': v, 'last_used': 0}
+            elif isinstance(v, dict) and 'file_id' in v:
+                migrated[k] = v
+        return migrated
+
+    @staticmethod
+    def _get_cache_file_id(entry):
+        if isinstance(entry, str):
+            return entry
+        return entry['file_id']
+
+    @staticmethod
+    def _is_file_quota_exceeded(err):
+        return 'FileQuotaExceeded' in str(err)
+
+    def _save_cache(self):
+        with LOCK:
+            dump(self._video_file_cache, VIDEO_CACHE_FILE)
+
+    def _evict_lru_file(self):
+        """Delete the least-recently-used file to free remote storage quota.
+
+        Prefers evicting from local cache (by last_used). Falls back to
+        listing remote files and deleting the one with the oldest created_at.
+        """
+        if self._video_file_cache:
+            lru_key = min(
+                self._video_file_cache,
+                key=lambda k: self._video_file_cache[k].get('last_used', 0),
+            )
+            entry = self._video_file_cache.pop(lru_key)
+            file_id = self._get_cache_file_id(entry)
+            self._save_cache()
+            try:
+                self.client.files.delete(file_id)
+                self.logger.info(f'Evicted LRU cached file: file_id={file_id}')
+            except Exception as e:
+                self.logger.warning(f'Failed to delete remote file {file_id}: {e}')
+            return
+
+        self.logger.info('Local cache empty, listing remote files to evict oldest...')
+        try:
+            page = self.client.files.list(purpose='user_data', order='asc', limit=1)
+            oldest = next(iter(page.data), None) if hasattr(page, 'data') else None
+            if oldest is None:
+                for f in page:
+                    oldest = f
+                    break
+            if oldest is not None:
+                self.client.files.delete(oldest.id)
+                self.logger.info(f'Evicted oldest remote file: file_id={oldest.id}')
+            else:
+                self.logger.warning('No remote files found to evict')
+        except Exception as e:
+            self.logger.warning(f'Failed to evict remote file: {e}')
+
+    def upload_video(self, video_path, fps=1.0):
+        cache_key = self._video_cache_key(video_path, fps)
+
+        if cache_key in self._video_file_cache:
+            file_id = self._get_cache_file_id(self._video_file_cache[cache_key])
+            try:
+                info = self.client.files.retrieve(file_id)
+                if info.status == 'active':
+                    self.logger.info(f'Reusing cached file_id={file_id} for {video_path}')
+                    self._video_file_cache[cache_key] = {
+                        'file_id': file_id, 'last_used': time.time(),
+                    }
+                    self._save_cache()
+                    return file_id
+            except Exception:
+                pass
+
+        max_evict_retries = 100
+        for attempt in range(max_evict_retries + 1):
+            try:
+                self.logger.info(f'Uploading video: {video_path} (fps={fps})')
+                with open(video_path, 'rb') as f:
+                    file_obj = self.client.files.create(
+                        file=f,
+                        purpose='user_data',
+                        preprocess_configs={'video': {'fps': fps}},
+                    )
+                self.logger.info(f'Uploaded file_id={file_obj.id}, waiting for processing...')
+                file_obj = self.client.files.wait_for_processing(
+                    id=file_obj.id, poll_interval=3.0, max_wait_seconds=600,
+                )
+                if file_obj.status != 'active':
+                    raise RuntimeError(
+                        f'Video file processing failed: file_id={file_obj.id}, status={file_obj.status}'
+                    )
+                self.logger.info(f'Video ready: file_id={file_obj.id}')
+                self._video_file_cache[cache_key] = {
+                    'file_id': file_obj.id, 'last_used': time.time(),
+                }
+                self._save_cache()
+                return file_obj.id
+            except Exception as err:
+                if self._is_file_quota_exceeded(err) and attempt < max_evict_retries:
+                    self.logger.warning(
+                        f'File storage quota exceeded, evicting LRU file '
+                        f'(attempt {attempt + 1}/{max_evict_retries})'
+                    )
+                    self._evict_lru_file()
+                    continue
+                raise
+
+    @staticmethod
+    def _has_video(inputs):
+        return any(
+            isinstance(msg, dict) and msg.get('type') == 'video'
+            for msg in inputs
+        )
+
+    def prepare_inputs_responses(self, inputs):
+        """Build the input list for the Responses API, converting video to input_file via Files API."""
+        img_kwargs = {}
+        if self.image_pixel_limit is not None:
+            img_kwargs['image_pixel_limit'] = self.image_pixel_limit
+        elif self.detail is not None:
+            img_kwargs['detail'] = self.detail
+
+        content_list = []
+        for msg in inputs:
+            if msg['type'] == 'text':
+                content_list.append({'type': 'input_text', 'text': msg['value']})
+            elif msg['type'] == 'image':
+                img_item = {'type': 'input_image', 'image_url': self._openai_image_url_struct(msg['value'])['url']}
+                if self.detail is not None:
+                    img_item['detail'] = self.detail
+                if self.image_pixel_limit is not None:
+                    img_item['image_pixel_limit'] = self.image_pixel_limit
+                content_list.append(img_item)
+            elif msg['type'] == 'video':
+                fps = msg.get('fps', 1.0)
+                file_id = self.upload_video(msg['value'], fps=fps)
+                content_list.append({'type': 'input_video', 'file_id': file_id})
+
+        resp_input = [{'role': 'user', 'content': content_list}]
+        if self.system_prompt is not None:
+            resp_input.insert(0, {'role': 'system', 'content': self.system_prompt})
+        return resp_input
+
     @staticmethod
     def parse_ark_err_code(msg):
         splitor = " - {"
@@ -165,40 +336,83 @@ class DoubaoVLWrapper(BaseAPI):
 
     def generate_inner(self, inputs, **kwargs) -> str:
 
-        input_msgs = self.prepare_inputs(inputs)
+        has_video = self._has_video(inputs)
         temperature = kwargs.pop('temperature', self.temperature)
         max_tokens = kwargs.pop('max_tokens', self.max_tokens)
-        if 'reasoning_effort' not in kwargs:
-            kwargs['reasoning_effort'] = 'high'
 
         ret_code = -1
         answer = self.fail_msg
         response = None
-        if 'thinking' not in kwargs:
-            kwargs['thinking'] = {"type": "enabled"}
-        payload = dict(
-            model=self.endpoint,
-            messages=input_msgs,
-            max_tokens=max_tokens,
-            temperature=temperature,
-            **kwargs)
-        try:
-            if self.batch_api:
-                response = self.client.batch.chat.completions.create(**payload)
-            else:
-                response = self.client.chat.completions.create(**payload)
-            msg = response.choices[0].message
-            if getattr(msg, 'reasoning_content', None) is not None:
-                answer = f'<think>{msg.reasoning_content.strip()}</think>{msg.content.strip()}'
-            else:
-                answer = msg.content.strip()
-            ret_code = 0
-        except Exception as err:
-            self.logger.error(f'{type(err)}: {err}')
-            self.logger.error(response.text if hasattr(response, 'text') else response)
-            # Will be handled by BaseAPI
-            answer = str(err)
-            ret_code = self.parse_ark_err_code(answer)
+
+        if has_video:
+            resp_input = self.prepare_inputs_responses(inputs)
+            thinking_cfg = kwargs.pop('thinking', {'type': 'enabled'})
+            reasoning_cfg = None
+            if 'reasoning_effort' in kwargs:
+                reasoning_cfg = {'effort': kwargs.pop('reasoning_effort')}
+            elif 'reasoning' not in kwargs:
+                reasoning_cfg = {'effort': 'high'}
+            if 'reasoning' in kwargs:
+                reasoning_cfg = kwargs.pop('reasoning')
+            payload = dict(
+                model=self.endpoint,
+                input=resp_input,
+                max_output_tokens=max_tokens,
+                temperature=temperature,
+                thinking=thinking_cfg,
+            )
+            if reasoning_cfg is not None:
+                payload['reasoning'] = reasoning_cfg
+            try:
+                response = self.client.responses.create(**payload)
+                reasoning_text = ''
+                output_text = ''
+                for item in response.output:
+                    if item.type == 'reasoning':
+                        for s in item.summary:
+                            reasoning_text += s.text
+                    elif item.type == 'message':
+                        for c in item.content:
+                            if c.type == 'output_text':
+                                output_text += c.text
+                if reasoning_text:
+                    answer = f'<think>{reasoning_text.strip()}</think>{output_text.strip()}'
+                else:
+                    answer = output_text.strip()
+                ret_code = 0
+            except Exception as err:
+                self.logger.error(f'{type(err)}: {err}')
+                self.logger.error(response.text if hasattr(response, 'text') else response)
+                answer = str(err)
+                ret_code = self.parse_ark_err_code(answer)
+        else:
+            input_msgs = self.prepare_inputs(inputs)
+            if 'reasoning_effort' not in kwargs:
+                kwargs['reasoning_effort'] = 'high'
+            if 'thinking' not in kwargs:
+                kwargs['thinking'] = {'type': 'enabled'}
+            payload = dict(
+                model=self.endpoint,
+                messages=input_msgs,
+                max_tokens=max_tokens,
+                temperature=temperature,
+                **kwargs)
+            try:
+                if self.batch_api:
+                    response = self.client.batch.chat.completions.create(**payload)
+                else:
+                    response = self.client.chat.completions.create(**payload)
+                msg = response.choices[0].message
+                if getattr(msg, 'reasoning_content', None) is not None:
+                    answer = f'<think>{msg.reasoning_content.strip()}</think>{msg.content.strip()}'
+                else:
+                    answer = msg.content.strip()
+                ret_code = 0
+            except Exception as err:
+                self.logger.error(f'{type(err)}: {err}')
+                self.logger.error(response.text if hasattr(response, 'text') else response)
+                answer = str(err)
+                ret_code = self.parse_ark_err_code(answer)
 
         return ret_code, answer, response
 
@@ -222,12 +436,18 @@ class DoubaoArkDemo(DoubaoVL):
 
 
 if __name__ == '__main__':
-    # export DOUBAO_VL_KEY=''
-    # export DOUBAO_VL_ENDPOINT=''
-    model = DoubaoVLWrapper(verbose=True)
+    model = DoubaoArkDemo(verbose=True)
     inputs = [
-        {'type': 'image', 'value': './assets/apple.jpg'},
-        {'type': 'text', 'value': '请详细描述一下这张图片。'},
+        {'role': 'user', 'type': 'image', 'value': './assets/apple.jpg'},
+        {'role': 'user', 'type': 'text', 'value': '请详细描述一下这张图片。'},
     ]
     code, answer, resp = model.generate_inner(inputs)
+    print(code, answer, resp)
+
+    # Video understanding example (Files API upload)
+    video_inputs = [
+        {'role': 'user', 'type': 'video', 'value': './assets/008.mp4', 'fps': 1},
+        {'role': 'user', 'type': 'text', 'value': '请描述视频中的内容。'},
+    ]
+    code, answer, resp = model.generate_inner(video_inputs)
     print(code, answer, resp)

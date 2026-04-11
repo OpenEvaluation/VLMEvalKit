@@ -17,6 +17,8 @@ class CountBenchQA(ImageVQADataset):
         "https://opencompass.openxlab.space/utils/VLMEval/CountBenchQA.tsv"
     }
     DATASET_MD5 = {"CountBenchQA": "fc73c8d4ffa665431448753f094d56ff"}
+    OVERALL_KEY = 'accuracy'
+    RATING_FORMAT = '{model_name}_{dataset_name}_acc.csv'
 
     def build_prompt(self, line):
         if isinstance(line, int):
@@ -46,14 +48,6 @@ class CountBenchQA(ImageVQADataset):
         dump(d2df(result), result_file)
         return result
 
-    @classmethod
-    def report_score(cls, model_name, dataset_name, root, verbose=False, **kwargs):
-        rating_file = cls.RATING_FORMAT.format(model_name=model_name, dataset_name=dataset_name)
-        rating_file = osp.join(root, rating_file)
-        rating = load(rating_file)
-        res = {'overall': rating.iloc[0]['accuracy']}
-        return res
-
 
 class FSC147(ImageVQADataset):
     TYPE = "VQA"
@@ -64,6 +58,8 @@ class FSC147(ImageVQADataset):
     DATASET_MD5 = {"FSC147": "577a89387b1a99cf33e0623e67f01f2b"}
     DEFAULT_JUDGE = 'gpt-4o-mini'
     EXTRACT_PROMPT = 'Please extract an integer from the response and directly output it. '
+    OVERALL_KEY = 'mae'
+    FORCE_NORMALIZE = -1
 
     def build_prompt(self, line):
         if isinstance(line, int):
@@ -101,17 +97,6 @@ class FSC147(ImageVQADataset):
         result_file = get_intermediate_file_path(eval_file, '_acc')
         dump(d2df(result), result_file)
         return result
-
-    @classmethod
-    def report_score(cls, model_name, dataset_name, root, verbose=False, **kwargs):
-        rating_file = cls.RATING_FORMAT.format(model_name=model_name, dataset_name=dataset_name)
-        rating_file = osp.join(root, rating_file)
-        rating = load(rating_file)
-        rating = dict(rating.iloc[0])
-        res = {'overall': rating['mae']}
-        if verbose:
-            res['rating'] = rating
-        return res
 
 
 def calculate_detection_metrics(predicted_points: list[list[float]], polygons_list: list[list[list[float]]]):

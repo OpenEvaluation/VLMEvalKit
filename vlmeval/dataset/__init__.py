@@ -102,7 +102,7 @@ from .mmoral_opg import MMOral_OPG_OPEN, MMOral_OPG_CLOSED
 from .MultiLingual import MMMB, MTL_MMBench, CVQA, MTVQADataset
 from .VideoBench.video_dataset_config import *
 from .VideoBench import (
-    MMBenchVideo, VideoMME, MVBench, MVBench_MP4, MVTamperBench, Video_MMLU_CAP, Video_MMLU_QA,
+    MMBenchVideo, VideoMME, VideoMMEv2, MVBench, MVBench_MP4, MVTamperBench, Video_MMLU_CAP, Video_MMLU_QA,
     LongVideoBench, WorldSense, VDC, MovieChat1k, MEGABench,
     MLVU, MLVU_MCQ, MLVU_OpenEnded,
     TempCompass, TempCompass_MCQ, TempCompass_Captioning, TempCompass_YorN,
@@ -336,7 +336,7 @@ for datasets in [
 
 
 VIDEO_DATASET = [
-    MMBenchVideo, VideoMME, MVBench, MVBench_MP4, MVTamperBench, Video_MMLU_CAP, Video_MMLU_QA,
+    MMBenchVideo, VideoMME, VideoMMEv2, MVBench, MVBench_MP4, MVTamperBench, Video_MMLU_CAP, Video_MMLU_QA,
     LongVideoBench, WorldSense, VDC, MovieChat1k, MEGABench,
     MLVU, MLVU_MCQ, MLVU_OpenEnded,
     TempCompass, TempCompass_MCQ, TempCompass_Captioning, TempCompass_YorN,

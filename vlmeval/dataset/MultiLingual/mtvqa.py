@@ -56,6 +56,7 @@ class MTVQADataset(ImageBaseDataset):
     DEFAULT_JUDGE = 'deepseek'
     JUDGE_FORMAT = '{model_name}_{dataset_name}_{judge_name}.tsv'
     RATING_FORMAT = '{model_name}_{dataset_name}_{judge_name}_score.json'
+    FORCE_NORMALIZE = -1
 
     @classmethod
     def evaluate(cls, eval_file, **judge_kwargs):
@@ -103,14 +104,3 @@ class MTVQADataset(ImageBaseDataset):
                 item[
                     'value'] += '\nAnswer the question using a word or phrase in the language of the question.'
         return msgs
-
-    @classmethod
-    def report_score(cls, model_name, dataset_name, root, verbose=False, **kwargs):
-        rating_file = cls.RATING_FORMAT.format(
-            model_name=model_name, dataset_name=dataset_name, judge_name=cls.DEFAULT_JUDGE)
-        rating_file = osp.join(root, rating_file)
-        rating = load(rating_file)
-        res = {'overall': rating['Overall']}
-        if verbose:
-            res['rating'] = rating
-        return res

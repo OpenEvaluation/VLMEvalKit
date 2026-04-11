@@ -531,7 +531,7 @@ seed_apis = {
     "Seed2.0-Lite-xhigh": partial(
         DoubaoVL, model="doubao-seed-2-0-lite-260215", reasoning_effort='high', detail='xhigh', **seed20_default),
     "DoubaoArkDemo": partial(
-        DoubaoArkDemo, reasoning_effort='high', detail='high', **seed20_default),
+        DoubaoArkDemo, reasoning_effort='high', detail='low', **seed20_default),
 }
 
 import copy as cp

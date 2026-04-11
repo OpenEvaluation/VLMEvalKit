@@ -11,6 +11,12 @@ from huggingface_hub import snapshot_download
 
 from ...smp import *
 from .video_base import VideoBaseDataset
+from .utils.webvr_capture import (
+    default_record_args,
+    extract_web_page_code,
+    has_video_for_html,
+    record_task,
+)
 
 REPLICATE_VIDEO_PROMPT = (
     "Act as an expert Full-Stack Web Developer and Senior Motion Designer. "
@@ -442,7 +448,7 @@ class WebVR(VideoBaseDataset):
                 }
             )
 
-        # Also store original video source paths for evaluation (judge needs video)
+        # Ground-truth recordings under HF cache (inference input only; judge uses rendered HTML video).
         self._video_source_map = {}
         for sid in sample_ids:
             sample_dir = osp.join(test_dir, sid)
@@ -470,8 +476,8 @@ class WebVR(VideoBaseDataset):
             return self._rubric_map
         return {}
 
-    def _get_video_path(self, sample_id):
-        """Get the video path for judge evaluation (prefer original webm, fall back to mp4)."""
+    def _get_gt_video_path(self, sample_id):
+        """Dataset ground-truth recording (inference only; not used for judge)."""
         sid = str(sample_id)
         if hasattr(self, "_video_source_map") and sid in self._video_source_map:
             return self._video_source_map[sid]
@@ -502,13 +508,23 @@ class WebVR(VideoBaseDataset):
 
     def evaluate(self, eval_file, **judge_kwargs):
         import re
+        from multiprocessing import Pool, cpu_count
 
         data = load(eval_file)
         rubric_map = self._load_rubric_map()
         nproc = judge_kwargs.pop("nproc", 4)
+        render_workers = int(judge_kwargs.pop("webvr_render_workers", min(16, max(1, cpu_count() // 2))))
+        skip_existing_render = judge_kwargs.pop("webvr_skip_existing_render", True)
+        record_overrides = judge_kwargs.pop("webvr_record_args", None) or {}
+        record_args = default_record_args(**record_overrides)
 
         judge_tmp_file = get_intermediate_file_path(eval_file, "_webvr_judge", "pkl")
         judge_results = load(judge_tmp_file) if osp.exists(judge_tmp_file) else {}
+
+        eval_stem = osp.splitext(osp.basename(eval_file))[0]
+        artifact_root = osp.join(osp.dirname(osp.abspath(eval_file)), "WebVR_eval", eval_stem)
+        os.makedirs(artifact_root, exist_ok=True)
+        logging.info(f"[WebVR] Evaluation artifacts (HTML + rendered videos): {artifact_root}")
 
         tasks = []
         for _, row in data.iterrows():
@@ -535,66 +551,143 @@ class WebVR(VideoBaseDataset):
             tasks.append((idx, prediction, rubric))
 
         if tasks:
-            logging.info(
-                f"[WebVR] Evaluating {len(tasks)} samples with kimi-k2.5-modelcard judge (video+code)"
-            )
-
-            # track_progress_rich calls func(*inputs) for each task tuple — three args, not one.
-            def _judge_single(idx, html_code, rubric):
-                video_path = self._get_video_path(idx)
-
-                rubric_json = json.dumps(rubric, ensure_ascii=False, indent=2)
-                user_prompt = (
-                    f"### Rubric JSON:\n{rubric_json}\n\n### HTML Code:\n{html_code}"
+            # 1) Write HTML under WebVR_eval/<tsv_stem>/<idx>/<idx>.html
+            eval_items = []
+            for idx, prediction, rubric in tasks:
+                html_code = extract_web_page_code(prediction)
+                if not html_code or len(html_code.strip()) < 10:
+                    judge_results[idx] = {
+                        "status": "skip",
+                        "reason": "empty or invalid HTML after <web_page_code> extraction",
+                        "score": 0.0,
+                    }
+                    continue
+                sample_dir = osp.join(artifact_root, idx)
+                os.makedirs(sample_dir, exist_ok=True)
+                html_path = osp.join(sample_dir, f"{idx}.html")
+                with open(html_path, "w", encoding="utf-8") as f:
+                    f.write(html_code)
+                eval_items.append(
+                    {
+                        "idx": idx,
+                        "rubric": rubric,
+                        "html_code": html_code,
+                        "html_path": html_path,
+                        "sample_dir": sample_dir,
+                    }
                 )
 
-                max_retries = 3
-                for attempt in range(1, max_retries + 1):
-                    try:
-                        raw = _infer_via_modelcard(
-                            JUDGE_SYSTEM_PROMPT,
-                            user_prompt,
-                            video_path=video_path,
-                            max_tokens=65536,
-                            temperature=1.0,
-                        )
-                        eval_content = raw
-                        match = re.search(
-                            r"<evaluation>\s*(.*?)\s*</evaluation>",
-                            raw,
-                            re.DOTALL | re.IGNORECASE,
-                        )
-                        if match:
-                            eval_content = match.group(1).strip()
+            # 2) Render each page to video with Playwright (scroll + hover), same as WebVR capture_video.sh
+            render_jobs = []
+            for it in eval_items:
+                if skip_existing_render and has_video_for_html(it["html_path"]):
+                    continue
+                render_jobs.append((it["html_path"], vars(record_args)))
 
-                        parsed = _parse_json_payload(eval_content)
-                        normalized = _normalize_judge_result(parsed, rubric)
+            if render_jobs:
+                logging.info(
+                    f"[WebVR] Rendering {len(render_jobs)} HTML pages to video "
+                    f"(workers={min(render_workers, len(render_jobs))}, test_hover={record_args.test_hover})"
+                )
+                w = min(render_workers, len(render_jobs))
+                with Pool(w) as pool:
+                    outcomes = pool.map(record_task, render_jobs)
+                for ok, html_path, err in outcomes:
+                    if not ok:
+                        logging.warning(f"[WebVR] record failed for {html_path}: {err or 'unknown'}")
 
-                        result = {
-                            "status": "ok",
-                            "video_used": video_path is not None,
-                            "checks": normalized["checks"],
-                            "satisfied_count": normalized["satisfied_count"],
-                            "total_count": normalized["total_count"],
-                            "score": normalized["score"],
-                        }
-                        if normalized["score"] > 0 or attempt == max_retries:
-                            return result
-                        logging.info(
-                            f"[WebVR] idx={idx} score=0, retrying ({attempt}/{max_retries})"
-                        )
-                        time.sleep(2)
-                    except Exception as e:
-                        if attempt == max_retries:
-                            return {"status": "error", "reason": str(e), "score": 0.0}
-                        time.sleep(2)
-                return {"status": "error", "reason": "max retries", "score": 0.0}
+            # 3) Judge uses rendered video + HTML (not dataset GT video)
+            judge_tasks = []
+            for it in eval_items:
+                idx = it["idx"]
+                mp4_p = osp.join(it["sample_dir"], f"{idx}_recorded.mp4")
+                webm_p = osp.join(it["sample_dir"], f"{idx}_recorded.webm")
+                video_path = mp4_p if osp.isfile(mp4_p) else webm_p if osp.isfile(webm_p) else None
+                if not video_path:
+                    judge_results[idx] = {
+                        "status": "error",
+                        "reason": "rendered video missing (install playwright+chromium, ffmpeg; check logs)",
+                        "score": 0.0,
+                        "html_path": it["html_path"],
+                    }
+                    continue
+                judge_tasks.append(
+                    (idx, it["html_code"], it["rubric"], video_path, it["html_path"])
+                )
 
-            # Returns list aligned with tasks order (see vlmeval.smp.mp_util.track_progress_rich).
-            results = track_progress_rich(_judge_single, tasks, nproc=nproc)
-            for (sample_idx, _, _), result in zip(tasks, results):
-                judge_results[sample_idx] = result
-            dump(judge_results, judge_tmp_file)
+            if judge_tasks:
+                logging.info(
+                    f"[WebVR] Judging {len(judge_tasks)} samples with kimi-k2.5-modelcard "
+                    "(rendered video + HTML code)"
+                )
+
+                def _judge_single(idx, html_code, rubric, video_path, html_path):
+                    rubric_json = json.dumps(rubric, ensure_ascii=False, indent=2)
+                    user_prompt = (
+                        f"### Rubric JSON:\n{rubric_json}\n\n### HTML Code:\n{html_code}"
+                    )
+
+                    max_retries = 3
+                    for attempt in range(1, max_retries + 1):
+                        try:
+                            raw = _infer_via_modelcard(
+                                JUDGE_SYSTEM_PROMPT,
+                                user_prompt,
+                                video_path=video_path,
+                                max_tokens=65536,
+                                temperature=1.0,
+                            )
+                            eval_content = raw
+                            match = re.search(
+                                r"<evaluation>\s*(.*?)\s*</evaluation>",
+                                raw,
+                                re.DOTALL | re.IGNORECASE,
+                            )
+                            if match:
+                                eval_content = match.group(1).strip()
+
+                            parsed = _parse_json_payload(eval_content)
+                            normalized = _normalize_judge_result(parsed, rubric)
+
+                            result = {
+                                "status": "ok",
+                                "video_used": True,
+                                "rendered_video_path": video_path,
+                                "html_path": html_path,
+                                "checks": normalized["checks"],
+                                "satisfied_count": normalized["satisfied_count"],
+                                "total_count": normalized["total_count"],
+                                "score": normalized["score"],
+                            }
+                            if normalized["score"] > 0 or attempt == max_retries:
+                                return result
+                            logging.info(
+                                f"[WebVR] idx={idx} score=0, retrying ({attempt}/{max_retries})"
+                            )
+                            time.sleep(2)
+                        except Exception as e:
+                            if attempt == max_retries:
+                                return {
+                                    "status": "error",
+                                    "reason": str(e),
+                                    "score": 0.0,
+                                    "html_path": html_path,
+                                    "rendered_video_path": video_path,
+                                }
+                            time.sleep(2)
+                    return {
+                        "status": "error",
+                        "reason": "max retries",
+                        "score": 0.0,
+                        "html_path": html_path,
+                        "rendered_video_path": video_path,
+                    }
+
+                results = track_progress_rich(_judge_single, judge_tasks, nproc=nproc)
+                for task_row, result in zip(judge_tasks, results):
+                    sample_idx = task_row[0]
+                    judge_results[sample_idx] = result
+                dump(judge_results, judge_tmp_file)
 
         # Aggregate scores
         ok_count = 0
@@ -642,6 +735,7 @@ class WebVR(VideoBaseDataset):
             "avg_score": avg_score,
             "ok_count": ok_count,
             "total_samples": len(rubric_map),
+            "webvr_eval_artifacts": artifact_root,
         }
         for cat in CATEGORY_NAMES:
             macro_acc = (

@@ -745,17 +745,6 @@ class MMERealWorld(ImageMCQDataset):
     RATING_FORMAT = '{model_name}_{dataset_name}_rating.json'
 
     @classmethod
-    def report_score(cls, model_name, dataset_name, root, verbose=False, **kwargs):
-        rating_file = cls.RATING_FORMAT.format(model_name=model_name, dataset_name=dataset_name)
-        rating_file = osp.join(root, rating_file)
-        rating = load(rating_file)
-        res = {}
-        res['overall'] = rating['Overall'] * 100
-        if verbose:
-            res['rating'] = rating
-        return res
-
-    @classmethod
     def supported_datasets(cls):
         return ['MME-RealWorld', 'MME-RealWorld-CN', 'MME-RealWorld-Lite',]
 
@@ -1669,6 +1658,7 @@ class XLRSBench(ImageMCQDataset):
 
     JUDGE_FORMAT = '{model_name}_{dataset_name}_{judge_name}.tsv'
     RATING_FORMAT = '{model_name}_{dataset_name}_score.json'
+    OVERALL_KEY = 'overall macro'
 
     def load_data(self, dataset="XLRS-Bench-lite_VLM", repo_id="initiacms/XLRS-Bench-lite_VLM"):
         def load_jsonl(f):
@@ -1804,17 +1794,6 @@ class XLRSBench(ImageMCQDataset):
         accuracy_dict['Overall micro'] = micro
         dump(accuracy_dict, rating_file)
         return accuracy_dict
-
-    @classmethod
-    def report_score(cls, model_name, dataset_name, root, verbose=False, **kwargs):
-        rating_file = cls.RATING_FORMAT.format(model_name=model_name, dataset_name=dataset_name)
-        rating_file = osp.join(root, rating_file)
-        rating = load(rating_file)
-        rating = {k: rating[k] * 100 for k in rating}
-        res = {}
-        res['overall'] = rating['Overall macro']
-        res['rating'] = rating
-        return res
 
 
 class OmniEarthMCQBench(ImageMCQDataset):

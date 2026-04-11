@@ -137,6 +137,11 @@ You can launch the evaluation by setting either --data and --model or --config.
                 "dataset": "Video-MME",
                 "nframe": 16,
                 "use_subtitle": true,
+            },
+            "Video-MME-v2_64frame": {
+                "class": "VideoMMEv2",
+                "dataset": "Video-MME-v2",
+                "nframe": 64,
             }
         }
     }
@@ -261,9 +266,7 @@ def main():
         pred_root_meta = osp.join(args.work_dir, model_name)
         os.makedirs(pred_root_meta, exist_ok=True)
 
-        prev_pred_roots = ls(osp.join(args.work_dir, model_name), mode='dir')
-        if len(prev_pred_roots) and args.reuse:
-            prev_pred_roots.sort()
+        prev_pred_roots = ls_prev_pred_roots(osp.join(args.work_dir, model_name))
 
         if not osp.exists(pred_root):
             os.makedirs(pred_root, exist_ok=True)

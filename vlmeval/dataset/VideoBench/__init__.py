@@ -27,7 +27,9 @@ from .video_concat_dataset import ConcatVideoDataset
 from .video_holmes import Video_Holmes
 from .video_mmlu import Video_MMLU_CAP, Video_MMLU_QA
 from .videomme import VideoMME
+from .videommev2 import VideoMMEv2
 from .videommmu import VideoMMMU
+from .videozerobench import VideoZeroBench
 from .vsibench import VSIBench
 from .vsibench_easi import VsiBench_EASI, VsiSuperRecall_EASI, VsiSuperCount_EASI
 from .webvr import WebVR
@@ -70,7 +72,9 @@ __all__ = [
     "VCRBench",
     "VDC",
     "VideoMME",
+    "VideoMMEv2",
     "VideoMMMU",
+    "VideoZeroBench",
     "Video_Holmes",
     "Video_MMLU_CAP",
     "Video_MMLU_QA",

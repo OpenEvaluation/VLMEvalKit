@@ -199,39 +199,9 @@ class LongVideoBench(VideoBaseDataset):
         return dict(data_file=data_file, root=dataset_path)
 
     def save_video_frames(self, video_path, video_llm=False):
-
         vid_path = osp.join(self.data_root, video_path)
-        import decord
-        vid = decord.VideoReader(vid_path)
-        video_info = {
-            'fps': vid.get_avg_fps(),
-            'n_frames': len(vid),
-        }
-        if self.nframe > 0 and self.fps < 0:
-            step_size = len(vid) / (self.nframe + 1)
-            indices = [int(i * step_size) for i in range(1, self.nframe + 1)]
-            frame_paths = self.frame_paths(video_path[:-4])
-        elif self.fps > 0:
-            # not constrained by num_frames, get frames by fps
-            total_duration = video_info['n_frames'] / video_info['fps']
-            required_frames = int(total_duration * self.fps)
-            step_size = video_info['fps'] / self.fps
-            indices = [int(i * step_size) for i in range(required_frames)]
-            frame_paths = self.frame_paths_fps(video_path[:-4], len(indices))
-
-        flag = np.all([osp.exists(p) for p in frame_paths])
-
-        if not flag:
-            lock_path = osp.splitext(vid_path)[0] + '.lock'
-            with portalocker.Lock(lock_path, 'w', timeout=30):
-                if not np.all([osp.exists(p) for p in frame_paths]):
-                    images = [vid[i].asnumpy() for i in indices]
-                    images = [Image.fromarray(arr) for arr in images]
-                    for im, pth in zip(images, frame_paths):
-                        if not osp.exists(pth) and not video_llm:
-                            im.save(pth)
-
-        return frame_paths, indices, video_info
+        cache_key = video_path[:-4]
+        return self._save_video_frames_core(vid_path, cache_key, skip_save=video_llm)
 
     # def save_video_into_images(self, line, num_frames=8):
     #     frame_paths, indices, video_info = self.save_video_frames(line['video_path'], num_frames)

@@ -42,6 +42,23 @@ videomme_dataset = {
     'Video-MME_0.5fps_subs': partial(VideoMME, dataset='Video-MME', fps=0.5, use_subtitle=True),
 }
 
+videommev2_kwargs = dict(compressed=True, reasoning=True, dataset='Video-MME-v2')
+
+videommev2_dataset = {
+    'Video-MME-v2_64frame': partial(VideoMMEv2, nframe=64, **videommev2_kwargs),
+    'Video-MME-v2_1fps': partial(VideoMMEv2, fps=1.0, **videommev2_kwargs),
+    'Video-MME-v2_64frame_subs': partial(VideoMMEv2, nframe=64, with_subtitle=True, **videommev2_kwargs),
+    'Video-MME-v2_1fps_subs': partial(VideoMMEv2, fps=1.0, with_subtitle=True, **videommev2_kwargs),
+    # 'Video-MME-v2_64frame_subs_interleave': partial(
+    #     VideoMMEv2, nframe=64, with_subtitle=True, subtitle_interleave=True, **videommev2_kwargs),
+    # 'Video-MME-v2_1fps_subs_interleave': partial(
+    #     VideoMMEv2, fps=1.0, with_subtitle=True, subtitle_interleave=True, **videommev2_kwargs),
+    'Video-MME-v2_64frame_resize': partial(
+        VideoMMEv2, nframe=64, resize_target_area=448 * 448, **videommev2_kwargs),
+    'Video-MME-v2_1fps_resize': partial(
+        VideoMMEv2, fps=1.0, resize_target_area=448 * 448, **videommev2_kwargs),
+}
+
 videommmu_dataset = {
     'VideoMMMU_8frame': partial(VideoMMMU, dataset='VideoMMMU', nframe=8),
     'VideoMMMU_64frame': partial(VideoMMMU, dataset='VideoMMMU', nframe=64),
@@ -289,17 +306,25 @@ webvr_dataset = {
     'WebVR_1fps': partial(WebVR, dataset='WebVR', fps=1),
 }
 
+vzb_kwargs = dict(dataset='VideoZeroBench', use_think=True)
+videozerobench_dataset = {
+    'VideoZeroBench_96frame': partial(VideoZeroBench, nframe=96, **vzb_kwargs),
+    'VideoZeroBench_160frame': partial(VideoZeroBench, nframe=160, **vzb_kwargs),
+    'VideoZeroBench_384frame': partial(VideoZeroBench, nframe=384, **vzb_kwargs),
+    'VideoZeroBench_1fps': partial(VideoZeroBench, fps=1.0, **vzb_kwargs),
+}
+
 supported_video_datasets = {}
 
 dataset_groups = [
-    mmbench_video_dataset, mvbench_dataset, videomme_dataset, longvideobench_dataset,
+    mmbench_video_dataset, mvbench_dataset, videomme_dataset, videommev2_dataset, longvideobench_dataset,
     mlvu_dataset, tempcompass_dataset, cgbench_dataset, worldsense_dataset, tamperbench_dataset,
     megabench_dataset, qbench_video_dataset, moviechat1k_dataset, vdc_dataset, video_holmes_dataset,
     vcrbench_dataset, cg_av_counting_dataset, video_mmlu_dataset, egoexobench_dataset,
     videommmu_dataset, dream_1k_dataset, vsibench_dataset, mvu_eval_dataset, omtg_dataset,
     v2pbench_dataset, sti_dataset, dsr_dataset, vsi_easi_dataset, mmsivideo_easi_dataset,
     vsisuper_recall_easi_dataset, vsisuper_count_easi_dataset, sitebenchvideo_dataset,
-    webvr_dataset
+    webvr_dataset, videozerobench_dataset
 ]
 
 for grp in dataset_groups:

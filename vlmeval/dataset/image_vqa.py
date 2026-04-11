@@ -234,6 +234,7 @@ class OCRBench(ImageBaseDataset):
     DATASET_MD5 = {'OCRBench': 'e953d98a987cc6e26ef717b61260b778'}
     RATING_FORMAT = '{model_name}_{dataset_name}_score.json'
     FORCE_NORMALIZE = 0.1
+    OVERALL_KEY = "final score"
 
     # It returns a dictionary
     @classmethod
@@ -296,17 +297,6 @@ class OCRBench(ImageBaseDataset):
         score_pth = get_intermediate_file_path(eval_file, '_score', 'json')
         dump(final_score_dict, score_pth)
         return final_score_dict
-
-    @classmethod
-    def report_score(cls, model_name, dataset_name, root, verbose=False, **kwargs):
-        score_pth = cls.RATING_FORMAT.format(model_name=model_name, dataset_name=dataset_name)
-        score_pth = osp.join(root, score_pth)
-        assert osp.exists(score_pth), f'Score file {score_pth} does not exist.'
-        score = load(score_pth)
-        ret = {'overall': score['Final Score'] * cls.FORCE_NORMALIZE}
-        if verbose:
-            ret['rating'] = score
-        return ret
 
 
 class MathVista(ImageBaseDataset):
@@ -1550,9 +1540,9 @@ class LLaVABench(ImageBaseDataset):
             LLaVABench_score,
         )
 
-        record_file = get_intermediate_file_path(eval_file, '_openai_result')
-        score_file = get_intermediate_file_path(eval_file, '_score', 'csv')
         nproc = judge_kwargs.pop('nproc', 4)
+        record_file = self.get_judge_file_path(eval_file, **judge_kwargs)
+        score_file = self.get_rating_file_path(eval_file, **judge_kwargs)
         system_prompt = 'You are a helpful and precise assistant for checking the quality of the answer.'
 
         if not osp.exists(record_file):
@@ -1598,9 +1588,9 @@ class LLaVABench_KO(ImageBaseDataset):
             LLaVABench_score,
         )
 
-        record_file = get_intermediate_file_path(eval_file, '_openai_result')
-        score_file = get_intermediate_file_path(eval_file, '_score', 'csv')
         nproc = judge_kwargs.pop('nproc', 4)
+        record_file = self.get_judge_file_path(eval_file, **judge_kwargs)
+        score_file = self.get_rating_file_path(eval_file, **judge_kwargs)
         system_prompt = 'You are a helpful and precise assistant for checking the quality of the answer.'
 
         if not osp.exists(record_file):

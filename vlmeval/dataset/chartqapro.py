@@ -122,17 +122,6 @@ class ChartQAPro(ImageBaseDataset):
         dump(score, rating_file)
         return score
 
-    @classmethod
-    def report_score(cls, model_name, dataset_name, root, verbose=False, **kwargs):
-        rating_file = cls.RATING_FORMAT.format(model_name=model_name, dataset_name=dataset_name)
-        rating_file = osp.join(root, rating_file)
-        rating = load(rating_file)
-        rating = {k: v * 100 for k, v in rating.items()}
-        res = {'overall': rating['Overall']}
-        if verbose:
-            res['rating'] = rating
-        return res
-
 
 EXTRACT_PROMPT = """\
 You are an AI assistant to help me extract the final answer from a model prediction. \

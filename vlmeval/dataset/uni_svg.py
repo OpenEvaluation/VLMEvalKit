@@ -15,6 +15,7 @@ class UniSVG(ImageBaseDataset):
     }
 
     RATING_FORMAT = '{model_name}_{dataset_name}_score.json'
+    OVERALL_KEY = 'final_score'
 
     def build_prompt(self, line):
         if isinstance(line, int):
@@ -51,16 +52,3 @@ class UniSVG(ImageBaseDataset):
     def evaluate(self, eval_file, **judge_kwargs):
         from .utils.uni_svg import evaluate_uni_svg
         return evaluate_uni_svg(eval_file, dataset_name=self.dataset_name)
-
-    @classmethod
-    def report_score(cls, model_name, dataset_name, root, verbose=False, **kwargs):
-        RATING_FORMAT = cls.RATING_FORMAT
-        rating_file = RATING_FORMAT.format(model_name=model_name, dataset_name=dataset_name)
-        rating_file = osp.join(root, rating_file)
-        rating = load(rating_file)
-        overall = rating['final_score'] * 100
-        res = {}
-        res['overall'] = overall
-        if verbose:
-            res['rating'] = rating
-        return res

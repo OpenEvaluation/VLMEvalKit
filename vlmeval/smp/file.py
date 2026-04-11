@@ -502,6 +502,22 @@ def get_intermediate_file_path(eval_file, suffix, target_format=None):
     return eval_file.replace(f'.{original_ext}', f'{suffix}.{target_format}')
 
 
+def ls_prev_pred_roots(pred_root_meta):
+    dirs = ls(pred_root_meta, mode='dir', basename=True)
+
+    def is_pred_root(x):
+        sp = x.split('_')
+        if len(sp) == 2 and sp[0].startswith('T') and sp[1].startswith('G'):
+            return True
+        return False
+
+    dirs = [d for d in dirs if is_pred_root(d)]
+    dirs = [osp.join(pred_root_meta, d) for d in dirs]
+    # sort dirs by the last modification time, newest at the beginning
+    dirs.sort(key=lambda x: osp.getmtime(x), reverse=True)
+    return dirs
+
+
 def prepare_reuse_files(pred_root_meta, eval_id, model_name, dataset_name, reuse, reuse_aux):
     import shutil
     from .misc import timestr
@@ -521,8 +537,7 @@ def prepare_reuse_files(pred_root_meta, eval_id, model_name, dataset_name, reuse
             )
         return
     # reuse flag is set
-    prev_pred_roots = ls(pred_root_meta, mode='dir')
-    prev_pred_roots.sort()
+    prev_pred_roots = ls_prev_pred_roots(pred_root_meta)
     prev_pred_roots.remove(work_dir)
 
     files = ls(work_dir, match=f'{model_name}_{dataset_name}.')
@@ -531,7 +546,7 @@ def prepare_reuse_files(pred_root_meta, eval_id, model_name, dataset_name, reuse
     if len(files):
         pass
     else:
-        for root in prev_pred_roots[::-1]:
+        for root in prev_pred_roots:
             fs = ls(root, match=f'{model_name}_{dataset_name}.')
             if len(fs):
                 if len(fs) > 1:
